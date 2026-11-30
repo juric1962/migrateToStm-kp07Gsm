@@ -100,8 +100,8 @@
 # define PROT_C1 1  //код протокола
 
 # define PORT_NONE   0
-# define PORT485_1   1 //порт приложения "RS485_1" 
-# define PORT485_2   2 //порт приложения "RS485_2" 
+# define PORT485_1   2 //порт приложения "RS485_1" 
+# define PORT485_2   1 //порт приложения "RS485_2" 
 # define PORT232_2   3 //порт приложения "RS232_2" 
 # define PORT_SEQ    4 //порт приложения "охрана"
 # define PORT_SYS    5 //порт приложения "служебные сообщения"
