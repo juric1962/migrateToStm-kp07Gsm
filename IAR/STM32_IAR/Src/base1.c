@@ -3143,6 +3143,7 @@ unsigned char check_cont_485_1(unsigned char *pointer) {
   case B9600:
   case B38400:
   case B19200:
+  case B115200:  
     break;
   default:
     return (1);
@@ -3328,6 +3329,25 @@ uint32_t baud,wordlength,stopbit,parity;
 
     //      Rs485_1.vol_tm_tx_out=Rs485_1.vol_tm_tx_out+1;
     break;
+    
+    case B115200:
+    baud = 115200U;
+    
+
+    if (Appl_RS485_1.pre_tx != 0) {
+      // перехват порта для лафкина
+
+      // __disable_interrupt();
+      SET_RTS1;
+      // __enable_interrupt();
+
+      Rs485_1.cnt_tm_pre_tx = Appl_RS485_1.pre_tx; // задержка перед передачей
+    } else
+      Rs485_1.cnt_tm_pre_tx = 2; // 2 миллисекунд
+
+    //      Rs485_1.vol_tm_tx_out=Rs485_1.vol_tm_tx_out+1;
+    break;
+    
   default:
     return (1);
   }
@@ -3479,6 +3499,24 @@ unsigned char run_cont_485_2(unsigned char *pointer) {
     //     Rs485_2.vol_tm_tx_out=Rs485_2.vol_tm_tx_out+1;
     break;
 
+     case B115200:
+    baud = 115200U;
+
+    if (Appl_RS485_2.pre_tx != 0) {
+      // перехват порта для лафкина
+
+      // __disable_interrupt();
+      SET_RTS3;
+      // __enable_interrupt();
+
+      Rs485_2.cnt_tm_pre_tx = Appl_RS485_2.pre_tx; // задержка перед передачей
+    } else
+      Rs485_2.cnt_tm_pre_tx = 2; // 2 миллисекунд
+
+    //     Rs485_2.vol_tm_tx_out=Rs485_2.vol_tm_tx_out+1;
+    break;
+    
+    
   default:
     return (1);
   }
@@ -3631,6 +3669,25 @@ unsigned char run_cont_232_2(unsigned char *pointer) {
     //      Rs232_2.vol_tm_tx_out=Rs232_2.vol_tm_tx_out+1;
     break;
 
+    case B115200:
+      baud = 115200U;
+
+    if (Appl_RS232_2.pre_tx != 0) {
+      // перехват порта для лафкина
+
+      // __disable_interrupt();
+      SET_RTS2;
+      // __enable_interrupt();
+
+      Rs232_2.cnt_tm_pre_tx = Appl_RS232_2.pre_tx; // задержка перед передачей
+    } else
+      Rs232_2.cnt_tm_pre_tx = 2; // 2 миллисекунд
+
+    //      Rs232_2.vol_tm_tx_out=Rs232_2.vol_tm_tx_out+1;
+    break;
+
+    
+    
   default:
     return (1);
   }

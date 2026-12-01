@@ -25,7 +25,7 @@
 // адоптированный обрезанный стек PPP 14.09.07
 
 //#define VERSION_API 77
-
+void long_delay(uint32_t period);
 extern IWDG_HandleTypeDef hiwdg;
 extern uint8_t firmwareFlag;
 extern uint8_t ppp_tx_uart1_byte;
@@ -4059,8 +4059,10 @@ device_bad:
                              
                                if(reboot_byte==0x55)
                                  {
-                                  
-                                   
+                                   // подождать пока уйдет квитанция
+                                   HAL_IWDG_Refresh(&hiwdg);  
+                                   long_delay(1000000 / 4); //>1.5 sek
+                                   HAL_IWDG_Refresh(&hiwdg); 
                                  // стирание Log файла ??? 
                                    WrArrayToFlesh(BEG_BUF_LOG,0,(L_LOG*6),0x01,0x00);
 

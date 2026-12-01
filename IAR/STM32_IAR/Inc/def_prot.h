@@ -242,6 +242,7 @@
 #define B9600  6
 #define B19200 8
 #define B38400 9
+#define B115200 12
 
 #define STOP1  0
 #define STOP2  2
