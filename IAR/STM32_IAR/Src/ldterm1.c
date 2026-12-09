@@ -133,7 +133,7 @@ extern struct { // в двоичном коде
 } real_time;
 
 extern unsigned char point_log_buf;
-
+void testcoder(void);
 const char zp_apn1[] = {'4', '.', 'A', 'P', 'N', ' ',
                           'S', 'I', 'M', '1', ':', ' '};
 const char zp_apn2[] = {'5', '.', 'A', 'P', 'N', ' ',
@@ -1360,6 +1360,7 @@ void read_menu(unsigned char index_menu) {
     sprintf(massiv, "%u\0", *(uint16_t *)&buf[0]);
     mov_massiv(strlen(massiv), massiv);
     mov_lf();
+    testcoder();
     s_port('>');
     break;
 

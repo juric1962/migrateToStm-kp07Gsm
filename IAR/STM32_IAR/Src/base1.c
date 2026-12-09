@@ -172,7 +172,7 @@ void send_terminate_lcp(void);
 int8_t temp_to_grad(float t);
 
 void supervisorwdt(void);
-
+void transform_buf(unsigned char *p, uint16_t kol_byte,uint16_t s_rand);
 void kodirovka(uint16_t kol_send_byte);
 
 void send_info(char size, char const *p, unsigned char fl_id,
@@ -5239,6 +5239,33 @@ void send_info_ura(char size, char const *p, unsigned char fl_id,
     sprintf(massiv, "%x\0", id);
     mov_massiv(strlen(massiv), massiv);
   }
+
+  s_port(0x0d);
+  s_port(0x0a);
+}
+
+//
+
+void testcoder(void) {
+
+  uint8_t i,massiv[10],payload[10];
+  for (i =0 ;i < 10 ;i++) {payload[i] = 0;}
+  for (i =0 ;i < 6 ;i++) {
+    payload[i] = i;
+    sprintf(massiv, "%x\0", payload[i] );
+    mov_massiv(strlen(massiv), massiv);
+    s_port(' ');
+  }
+  s_port('-');
+  s_port('-');
+  s_port('-');
+  transform_buf(&payload[0],6,6);
+for (i =0 ;i < 10 ;i++) {
+    sprintf(massiv, "%x\0", payload[i] );
+    mov_massiv(strlen(massiv), massiv);
+    s_port(' ');
+  }
+
 
   s_port(0x0d);
   s_port(0x0a);
