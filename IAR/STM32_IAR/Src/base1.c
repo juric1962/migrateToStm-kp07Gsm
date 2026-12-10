@@ -5248,7 +5248,9 @@ void send_info_ura(char size, char const *p, unsigned char fl_id,
 
 void testcoder(void) {
 
-  uint8_t i,massiv[10],payload[10];
+  uint8_t i,payload[10];
+  char massiv[10];
+   RdFromFleshToArr(A_KEYS, &keys[0], L_KEYS);
   for (i =0 ;i < 10 ;i++) {payload[i] = 0;}
   for (i =0 ;i < 6 ;i++) {
     payload[i] = i;
