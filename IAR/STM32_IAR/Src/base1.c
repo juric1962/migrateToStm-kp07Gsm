@@ -670,7 +670,7 @@ unsigned char sel_modul, count_ppp_down;
 
 extern void delay(uint16_t period); 
 extern void long_delay(uint32_t period);
-
+void send_info_transport(char *p);
 void lock_it(void) {
   __disable_irq();
   while (1);
@@ -1568,8 +1568,9 @@ void form_buf_tx_ppp(void) {
     *(uint16_t *)&buf_tx_232[TR_CRC] = crc_m1(
         &buf_tx_232[TR_SRC], *(uint16_t *)&buf_tx_232[TR_LEN], 0xffff);
 
+    send_info_transport(&buf_tx_232[TR_SRC]);
     kodirovka(*(uint16_t *)&buf_tx_232[TR_LEN]);
-
+    send_info_transport(&buf_tx_232[TR_SRC]);
   } else {
 
     pointer = &buf_tx_232[TR_SRC];
@@ -5264,6 +5265,19 @@ void testcoder(void) {
   transform_buf(&payload[0],6,6);
 for (i =0 ;i < 10 ;i++) {
     sprintf(massiv, "%x\0", payload[i] );
+    mov_massiv(strlen(massiv), massiv);
+    s_port(' ');
+  }
+
+
+  s_port(0x0d);
+  s_port(0x0a);
+}
+
+void send_info_transport(char *p) {
+  char i;
+  for (i =0 ;i < 12 ;i++) {
+    sprintf(massiv, "%x\0", p[i] );
     mov_massiv(strlen(massiv), massiv);
     s_port(' ');
   }
