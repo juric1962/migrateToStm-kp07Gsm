@@ -10,11 +10,26 @@
 #include "ozu_map.h"
 #include "rs485_state.h"
 #include "sec.h"
-#include "stm32f4xx_hal.h"
+//#include "stm32f4xx_hal.h"
+#include "uart1.h"
+#include "uart2.h"
 #include "uart3.h"
+#include "uart4.h"
+#include "adc_callback.h"
+#include "gpio_exti.h"
+//#include <stdint.h>
 //#include <inavr.h>
 //#include <iom2560.h>
 
+void send_info_ura(char size, char const *p, unsigned char fl_id,
+               uint16_t id);
+extern volatile unsigned char disable_rx1, disable_rx2, disable_rx3, disable_rx4;
+void sendBytePPP(unsigned char data);
+static void Timer3_ProcessTick(void);
+void Uart1_ProcessRxCallback(void);
+void Uart2_ProcessRxCallback(void);
+void Uart3_ProcessRxCallback(void);
+void Uart4_ProcessRxCallback(void);
 
 extern UART_HandleTypeDef huart1;
 extern UART_HandleTypeDef huart2;
@@ -219,11 +234,11 @@ unsigned char greg_ereg :1;//пакетник GPRS or LTE
 fl_at_com;
 */
 
-#pragma dataseg = MY_SEG
+//#pragma dataseg = MY_SEG
 __no_init unsigned char Rs485_1_buf_rx_tx[MAX_BUF_RS485_1];
 __no_init unsigned char Rs485_2_buf_rx_tx[MAX_BUF_RS485_2];
 __no_init unsigned char Rs232_2_buf_rx_tx[MAX_BUF_RS232_2];
-#pragma dataseg = default
+//#pragma dataseg = default
 
 rs485_port_state_t Rs485_1, Rs485_2, Rs232_2;
 
@@ -320,21 +335,24 @@ unsigned char cnt_tu1, cnt_tu2;
 // uart2
 void send_485_1(void) {
   //HAL_UART_AbortReceive_IT(&huart2);
-  __HAL_UART_DISABLE_IT(&huart2,UART_IT_RXNE); 
+  //__HAL_UART_DISABLE_IT(&huart2,UART_IT_RXNE); 
+  disable_rx2 = 1;
   UART2_TransmitByte_IT(*Rs485_1.p_data485++);
   Rs485_1.cnt_bt_rx_tx--;
 }
 // uart3
 void send_485_2(void) {
   //HAL_UART_AbortReceive_IT(&huart3);
-  __HAL_UART_DISABLE_IT(&huart3,UART_IT_RXNE); 
+  //__HAL_UART_DISABLE_IT(&huart3,UART_IT_RXNE); 
+  disable_rx3 = 1;
   UART3_TransmitByte_IT(*Rs485_2.p_data485++);
   Rs485_2.cnt_bt_rx_tx--;
 }
 //uart4
 void send_232_2(void) {
  // HAL_UART_AbortReceive_IT(&huart4);
- __HAL_UART_DISABLE_IT(&huart4,UART_IT_RXNE); 
+ //__HAL_UART_DISABLE_IT(&huart4,UART_IT_RXNE); 
+  disable_rx4 = 1;
   UART4_TransmitByte_IT(*Rs232_2.p_data485++);
   Rs232_2.cnt_bt_rx_tx--;
 }
@@ -423,8 +441,8 @@ void sending_ppp_proverka(void) {
   */
 
 
-static uint8_t ppp_tx_uart1_byte;
-static uint8_t ppp_tx_uart2_byte;
+ uint8_t ppp_tx_uart1_byte;
+ uint8_t ppp_tx_uart2_byte;
 
 void sending_ppp_pac(void) {
   cnt_supervosor = 0;
@@ -442,7 +460,9 @@ void sending_ppp_pac(void) {
     fl_reg3.add_byte = 0;
     //  UCSR0B=UCSR0B & ~TXEN;!!!!!!!
     //  UCSR0B=UCSR0B & ~TXCIE; !!!!
-    __HAL_UART_DISABLE_IT(&huart1, UART_IT_TXE);
+    // не надо ничего делать все это ненужная команда
+    // если буфер большой то не надо начинать передачу
+    ////__HAL_UART_DISABLE_IT(&huart1, UART_IT_TXE);
     S2_OFF;
     return;
   }
@@ -451,7 +471,7 @@ void sending_ppp_pac(void) {
     fl_reg3.add_byte = 0;
     if (buf_tx_232[count_tx_ppp] == 0x7e) {
       ppp_tx_uart1_byte = 0x5e;
-      UART1_Transmit_IT(&ppp_tx_uart1_byte, 1U);
+      UART1_TransmitByte_IT(ppp_tx_uart1_byte);
 
       if (Regim == RG_DEBAG) {
         ppp_tx_uart2_byte = 0x5e;
@@ -461,7 +481,7 @@ void sending_ppp_pac(void) {
     }
     if (buf_tx_232[count_tx_ppp] == 0x7d) {
       ppp_tx_uart1_byte = 0x5d;
-      UART1_Transmit_IT(&ppp_tx_uart1_byte, 1U);
+      UART1_TransmitByte_IT(ppp_tx_uart1_byte);
 
       if (Regim == RG_DEBAG) {
         ppp_tx_uart2_byte = 0x5d;
@@ -470,7 +490,7 @@ void sending_ppp_pac(void) {
       return;
     }
     ppp_tx_uart1_byte = buf_tx_232[count_tx_ppp] + 0x20U;
-    UART1_Transmit_IT(&ppp_tx_uart1_byte, 1U);
+    UART1_TransmitByte_IT(ppp_tx_uart1_byte);
 
     if (Regim == RG_DEBAG) {
       ppp_tx_uart2_byte = buf_tx_232[count_tx_ppp] + 0x20U;
@@ -488,7 +508,7 @@ void sending_ppp_pac(void) {
       (buf_tx_232[count_tx_ppp] == 0x7d)) {
     fl_reg3.add_byte = 1;
     ppp_tx_uart1_byte = 0x7d;
-    UART1_Transmit_IT(&ppp_tx_uart1_byte, 1U);
+    UART1_TransmitByte_IT(ppp_tx_uart1_byte);
 
     if (Regim == RG_DEBAG) {
       ppp_tx_uart2_byte = 0x7d;
@@ -500,7 +520,7 @@ void sending_ppp_pac(void) {
   if ((buf_tx_232[count_tx_ppp] == 17) || (buf_tx_232[count_tx_ppp] == 19)) {
     fl_reg3.add_byte = 1;
     ppp_tx_uart1_byte = 0x7d;
-    UART1_Transmit_IT(&ppp_tx_uart1_byte, 1U);
+    UART1_TransmitByte_IT(ppp_tx_uart1_byte);
 
     if (Regim == RG_DEBAG) {
       ppp_tx_uart2_byte = 0x7d;
@@ -512,7 +532,7 @@ void sending_ppp_pac(void) {
   if ((buf_tx_232[count_tx_ppp] < 0x20) && (fl_ip.act_ip_end == 1)) {
     fl_reg3.add_byte = 1;
     ppp_tx_uart1_byte = 0x7d;
-    UART1_Transmit_IT(&ppp_tx_uart1_byte, 1U);
+    UART1_TransmitByte_IT(ppp_tx_uart1_byte);
 
     if (Regim == RG_DEBAG) {
       ppp_tx_uart2_byte = 0x7d;
@@ -523,7 +543,7 @@ void sending_ppp_pac(void) {
 
 exit_tx:
   ppp_tx_uart1_byte = buf_tx_232[count_tx_ppp];
-  UART1_Transmit_IT(&ppp_tx_uart1_byte, 1U);
+  UART1_TransmitByte_IT(ppp_tx_uart1_byte);
 
   if (Regim == RG_DEBAG) {
     ppp_tx_uart2_byte = buf_tx_232[count_tx_ppp];
@@ -602,6 +622,7 @@ void recive_buf1(unsigned char temp) {
           if (Buf2_rx_ppp.busy == TRUE) {
 
             Buf2_rx_ppp.check_busy = TRUE;
+            disable_rx1 = 1;
             /* change
             UCSR0B = UCSR0B & ~RXEN;
             UCSR0B = UCSR0B & ~RXCIE;
@@ -694,6 +715,7 @@ void recive_buf2(unsigned char temp) {
           if (Buf1_rx_ppp.busy == TRUE) {
 
             Buf1_rx_ppp.check_busy = TRUE;
+            disable_rx1 = 1;
             /* change
             UCSR0B = UCSR0B & ~RXEN;
             UCSR0B = UCSR0B & ~RXCIE;
@@ -787,11 +809,11 @@ static void Timer0_ProcessTick(void) {
   } else {
     opros_ts(1, TS2_PORT, TS2_PIN, &str_tc2);
     opros_ts(2, TS3_PORT, TS3_PIN, &str_tc3);
-    opros_ts(3, TS4_PORT, TS4_PIN, &str_tc4);
-    opros_ts(4, TS5_PORT, TS5_PIN, &str_tc5);
-    opros_ts(5, TS6_PORT, TS6_PIN, &str_tc6);
-    opros_ts(6, TS7_PORT, TS7_PIN, &str_tc7);
-    opros_ts(7, TS8_PORT, TS8_PIN, &str_tc8);
+    opros_ts(3, TS8_PORT, TS8_PIN, &str_tc4);
+    opros_ts(4, TS4_PORT, TS4_PIN, &str_tc5);
+    opros_ts(5, TS5_PORT, TS5_PIN, &str_tc6);
+    opros_ts(6, TS6_PORT, TS6_PIN, &str_tc7);
+    opros_ts(7, TS7_PORT, TS7_PIN, &str_tc8);
   }
 }
 
@@ -802,8 +824,8 @@ static void Timer0_ProcessTick(void) {
 //////////////////////////////////////////////////////////////////////////////////////////
 static void Timer2_ProcessTick(void) {
 
-  unsigned char temp;
-  term.time_out_loop = 0;
+ // unsigned char temp;
+  term.time_out_loop++;
   fl_wdt.from_timer2 = 1;
 
   cnt_clr_wdt++;
@@ -831,8 +853,8 @@ static void Timer2_ProcessTick(void) {
       ///     return;!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
     }
 
-    // if ((PINE & CTS0)==0)
-    if(HAL_GPIO_ReadPin(CTS0_PORT, CTS0_PIN) == 0) {
+    // если активный
+    if(HAL_GPIO_ReadPin(CTS0_PORT, CTS0_PIN) == GPIO_PIN_SET) {
     //if (PINE & CTS0) {
       cnt_cts_off = 0;
       fl_cts_232.on = 0;
@@ -868,10 +890,11 @@ static void Timer2_ProcessTick(void) {
       UCSR0B = UCSR0B | RXEN;
       UCSR0B = UCSR0B | RXCIE;
 */
-   __HAL_UART_FLUSH_DRREGISTER(&huart1);
+   //__HAL_UART_FLUSH_DRREGISTER(&huart1);
 //__HAL_UART_ENABLE_IT(&huart1,UART_IT_RXNE);
       
   HAL_UART_Receive_IT(&huart1, &uart1_rx_byte, 1);
+  disable_rx1 = 0;
     }
   }
 
@@ -883,9 +906,10 @@ static void Timer2_ProcessTick(void) {
       UCSR0B = UCSR0B | RXEN;
       UCSR0B = UCSR0B | RXCIE;
       */
-      __HAL_UART_FLUSH_DRREGISTER(&huart1);
+      //__HAL_UART_FLUSH_DRREGISTER(&huart1);
      // __HAL_UART_ENABLE_IT(&huart1,UART_IT_RXNE);
       HAL_UART_Receive_IT(&huart1, &uart1_rx_byte, 1);
+      disable_rx1 = 0;
     }
   }
 
@@ -954,7 +978,8 @@ nxt_step2:
     UCSR3B = UCSR3B & ~(RXEN | RXCIE);
     */
    // HAL_UART_AbortReceive_IT(&huart2); 
-   __HAL_UART_DISABLE_IT(&huart2,UART_IT_RXNE); 
+   //__HAL_UART_DISABLE_IT(&huart2,UART_IT_RXNE); 
+   disable_rx2 = 1;
     Rs485_1.cnt_bt_rx_tx = 0;
     Rs485_1.cnt_tm_rx_out = 0;
     fl_485_1.rec = 0;
@@ -974,7 +999,8 @@ nxt_step3:
     UCSR3B = UCSR3B & ~(RXEN | RXCIE);
     */
     //HAL_UART_AbortReceive_IT(&huart2);
-    __HAL_UART_DISABLE_IT(&huart2,UART_IT_RXNE); 
+    //__HAL_UART_DISABLE_IT(&huart2,UART_IT_RXNE); 
+    disable_rx2 = 1;
   }
 nxt_step4:
   if (Rs485_1.cnt_tm_tx_out == 0)
@@ -990,7 +1016,8 @@ nxt_step4:
     /* change
     UCSR3B = UCSR3B | RXEN | RXCIE;
     */
-    __HAL_UART_FLUSH_DRREGISTER(&huart2);
+    //__HAL_UART_FLUSH_DRREGISTER(&huart2);
+     disable_rx2 = 0;
     HAL_UART_Receive_IT(&huart2, &uart2_rx_byte, 1);
   } // togle to receiv mode ;
 
@@ -1018,7 +1045,8 @@ next_step2:
     UCSR1B = UCSR1B & ~(RXEN | RXCIE);
     */
     //HAL_UART_AbortReceive_IT(&huart3);
-    __HAL_UART_DISABLE_IT(&huart3,UART_IT_RXNE); 
+    //__HAL_UART_DISABLE_IT(&huart3,UART_IT_RXNE); 
+    disable_rx3 = 1;
     Rs485_2.cnt_bt_rx_tx = 0;
     Rs485_2.cnt_tm_rx_out = 0;
     fl_485_2.rec = 0;
@@ -1035,7 +1063,8 @@ next_step3:
     Rs485_2.cnt_tm_out = 0;
     fl_485_2.tm_out = 0;
     //UCSR1B = UCSR1B & ~(RXEN | RXCIE);
-    __HAL_UART_DISABLE_IT(&huart3,UART_IT_RXNE); 
+    //__HAL_UART_DISABLE_IT(&huart3,UART_IT_RXNE); 
+    disable_rx3 = 1;
   }
 next_step4:
   if (Rs485_2.cnt_tm_tx_out == 0)
@@ -1049,8 +1078,9 @@ next_step4:
     S4_OFF;
     Rs485_2.cnt_tm_out = Rs485_2.vol_tm_out;
     //__HAL_UART_ENABLE_IT(&huart3,UART_IT_RXNE);
-    __HAL_UART_FLUSH_DRREGISTER(&huart3);
+    //__HAL_UART_FLUSH_DRREGISTER(&huart3);
      HAL_UART_Receive_IT(&huart3, &uart3_rx_byte, 1);
+     disable_rx3 = 0;
   } // togle to receiv mode ;
 
   // EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE
@@ -1074,7 +1104,8 @@ nt_step2:
 
     S5_OFF;
    // UCSR2B = UCSR2B & ~(RXEN | RXCIE);
-     __HAL_UART_DISABLE_IT(&huart4,UART_IT_RXNE);
+     //__HAL_UART_DISABLE_IT(&huart4,UART_IT_RXNE);
+     disable_rx4 = 1;
     Rs232_2.cnt_bt_rx_tx = 0;
     Rs232_2.cnt_tm_rx_out = 0;
     fl_232_2.rec = 0;
@@ -1091,7 +1122,8 @@ nt_step3:
     Rs232_2.cnt_tm_out = 0;
     fl_232_2.tm_out = 0;
    // UCSR2B = UCSR2B & ~(RXEN | RXCIE);
-    __HAL_UART_DISABLE_IT(&huart4,UART_IT_RXNE);
+    //__HAL_UART_DISABLE_IT(&huart4,UART_IT_RXNE);
+    disable_rx4 = 1;
   }
 nt_step4:
   if (Rs232_2.cnt_tm_tx_out == 0)
@@ -1105,8 +1137,10 @@ nt_step4:
     S5_OFF;
     Rs232_2.cnt_tm_out = Rs232_2.vol_tm_out;
     //UCSR2B = UCSR2B | RXEN | RXCIE;
-    __HAL_UART_FLUSH_DRREGISTER(&huart4);
+    //__HAL_UART_FLUSH_DRREGISTER(&huart4);
+    disable_rx4 = 0;
     HAL_UART_Receive_IT(&huart4, &uart4_rx_byte, 1);
+
   } // togle to receiv mode ;
 
   // EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE
@@ -1285,6 +1319,34 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
     Uart3_ProcessRxCallback();
   } else if (huart->Instance == USART2) {
     Uart2_ProcessRxCallback();
+  }
+}
+
+// Handle UART error callback
+
+void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart) {
+  if (huart->Instance == UART4) {
+    uint32_t save_baud =  huart4.Init.BaudRate;
+    HAL_UART_DeInit(&huart4);
+    
+    huart4.Init.BaudRate =   save_baud;
+    huart4.Init.WordLength = UART_WORDLENGTH_8B;
+    huart4.Init.Parity     = UART_PARITY_NONE;
+    huart4.Init.StopBits   = UART_STOPBITS_1;
+    HAL_UART_Init(&huart4);
+   
+     HAL_UART_Receive_IT(&huart4, &uart4_rx_byte, 1);
+     send_info_ura( sizeof("err_com4"), "err_com4", 0, 0);
+     disable_rx4 = 0;
+  } else if (huart->Instance == USART1) {
+    HAL_UART_Receive_IT(&huart1, &uart1_rx_byte, 1);
+    // Handle UART receive complete callback
+  } else if (huart->Instance == USART3) {
+   disable_rx3 = 0;
+   HAL_UART_Receive_IT(&huart3, &uart3_rx_byte, 1);
+  } else if (huart->Instance == USART2) {
+    disable_rx2 = 0;
+    HAL_UART_Receive_IT(&huart2, &uart2_rx_byte, 1);
   }
 }
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1508,3 +1570,377 @@ next_tm6:
 next_tm7:;
   //////////////////////////////////////////
 }
+
+
+/**
+\brief   обработчики прерываний от uart1 uart2 uart3 uart4
+  \details 
+ */
+
+// uart1
+
+void Uart1_ProcessRxCallback(void) {
+   uint8_t data;
+if (disable_rx1 == 1) {
+  HAL_UART_Receive_IT(&huart1, &uart1_rx_byte, 1);
+  return;
+}
+
+    data = uart1_rx_byte;
+
+    if (Regim == RG_DEBAG)
+    {
+        HAL_UART_Transmit(&huart3, &data, 1, 10);
+    }
+
+    if (fl_at_mom_232 == 1)
+    {
+        Appl_seq_buf[point_Head] = data;
+
+        point_Head++;
+        point_Head &= 0x3F;
+
+        HAL_UART_Receive_IT(&huart1, &uart1_rx_byte, 1);
+        return;
+    }
+
+    if (command_AT == TRUE)
+    {
+        if (fl_at_com.rx_en == 0)
+        {
+            HAL_UART_Receive_IT(&huart1, &uart1_rx_byte, 1);
+            return;
+        }
+
+        S2_GR;
+
+        At_com.cnt_rx_out = At_com.vol_rx_out;
+        At_com.cnt_tm_out = 0;
+
+        if (At_com.cnt_rx < LN_BUF_AT)
+        {
+            At_com.buf[At_com.cnt_rx] = data;
+            At_com.cnt_rx++;
+        }
+
+        HAL_UART_Receive_IT(&huart1, &uart1_rx_byte, 1);
+        return;
+    }
+
+    cnt_incom++;
+
+    if (fl_rx_ppp.switcher == 0)
+        recive_buf1(data);
+    else
+        recive_buf2(data);
+     
+    HAL_UART_Receive_IT(&huart1, &uart1_rx_byte, 1);
+}
+
+void Uart1_ProcessTxCallback(void) {
+  
+  if (command_AT == TRUE)
+    sending_at_pac();
+
+  else {
+
+    if (fl_cts_232_ignor == TRUE) {
+      sending_ppp_pac();
+      return;
+    }
+
+    cnt_outcom++;
+
+    if (check_cts() == 1)
+      return;
+    sending_ppp_pac();
+  }
+}
+
+// end uart1
+/**********
+*
+*
+*
+***********/
+
+//  uart2
+
+void Uart2_ProcessRxCallback(void) {
+
+    uint8_t data = uart2_rx_byte;
+if (disable_rx2 == 1) {
+  HAL_UART_Receive_IT(&huart2, &uart2_rx_byte, 1);
+  return;
+}
+    S3_GR;
+
+    Rs485_1.cnt_tm_rx_out = Rs485_1.vol_tm_rx_out;
+    Rs485_1.cnt_tm_out = 0;
+
+    if (Rs485_1.cnt_bt_rx_tx < MAX_BUF_RS485_1)
+    {
+        Rs485_1_buf_rx_tx[Rs485_1.cnt_bt_rx_tx] = data;
+        Rs485_1.cnt_bt_rx_tx++;
+    }
+    else
+    {
+        fl_485_1.over = 1;
+    }
+
+    // Приём следующего байта
+    HAL_UART_Receive_IT(&huart2, &uart2_rx_byte, 1);
+}
+
+
+void Uart2_ProcessTxCallback(void) {
+
+
+    if (Rs485_1.cnt_bt_rx_tx != 0)
+    {
+        uart2_tx_byte = *Rs485_1.p_data485++;
+
+        Rs485_1.cnt_bt_rx_tx--;
+
+        HAL_UART_Transmit_IT(&huart2, &uart2_tx_byte, 1);
+
+        return;
+    }
+
+    // Передача закончена
+    Rs485_1.cnt_bt_rx_tx = 0;
+
+    Rs485_1.cnt_tm_tx_out = Rs485_1.vol_tm_tx_out;
+
+    if (Rs485_1.cnt_tm_tx_out == 0)
+    {
+        S3_OFF;
+
+        Rs485_1.cnt_tm_out = Rs485_1.vol_tm_out;
+
+        CLR_RTS1;
+
+        // Переход в режим приема
+        disable_rx2 = 0;
+        HAL_UART_Receive_IT(&huart2, &uart2_rx_byte, 1);
+    }
+}
+// end uart2
+
+/**********
+*
+*
+*
+***********/
+
+//  uart3
+
+void Uart3_ProcessRxCallback(void) {
+  unsigned char data = uart3_rx_byte;
+if (disable_rx3 == 1) {
+  HAL_UART_Receive_IT(&huart3, &uart3_rx_byte, 1);
+  return;
+}
+  S4_GR;
+  Rs485_2.cnt_tm_rx_out = Rs485_2.vol_tm_rx_out;
+  Rs485_2.cnt_tm_out = 0;
+
+  if (Rs485_2.cnt_bt_rx_tx < MAX_BUF_RS485_2) {
+    Rs485_2_buf_rx_tx[Rs485_2.cnt_bt_rx_tx] = data;
+    Rs485_2.cnt_bt_rx_tx++;
+  } else {
+    fl_485_2.over = 1;
+  }
+
+  HAL_UART_Receive_IT(&huart3, &uart3_rx_byte, 1U);
+}
+
+void Uart3_ProcessTxCallback(void) {
+  if (Rs485_2.cnt_bt_rx_tx == 0U) {
+    Rs485_2.cnt_bt_rx_tx = 0U;
+    Rs485_2.cnt_tm_tx_out = Rs485_2.vol_tm_tx_out;
+
+    if (Rs485_2.cnt_tm_tx_out == 0U) {
+      S4_OFF;
+      Rs485_2.cnt_tm_out = Rs485_2.vol_tm_out;
+      CLR_RTS3;
+      disable_rx3 = 0;
+      HAL_UART_Receive_IT(&huart3, &uart3_rx_byte, 1U);
+    }
+    return;
+  }
+
+  UART3_TransmitByte_IT(*Rs485_2.p_data485++);
+  Rs485_2.cnt_bt_rx_tx--;
+}
+
+// end uart3
+
+
+/**********
+*
+*
+*
+***********/
+
+//  uart4
+
+
+void Uart4_ProcessRxCallback(void)
+{
+    uint8_t data;
+
+if (disable_rx4 == 1) {
+  HAL_UART_Receive_IT(&huart4, &uart4_rx_byte, 1);
+  return;
+}
+    data = uart4_rx_byte;
+
+    if (fl_at_mom_232 == 1)
+    {
+        if (vol_tx_ppp >= VOL_TX_PPP)
+            vol_tx_ppp = 0;
+
+        buf_tx_232[vol_tx_ppp] = data;
+        vol_tx_ppp++;
+    }
+    else
+    {
+        S5_GR;
+
+        Rs232_2.cnt_tm_rx_out = Rs232_2.vol_tm_rx_out;
+        Rs232_2.cnt_tm_out = 0;
+
+        if (Rs232_2.cnt_bt_rx_tx < MAX_BUF_RS232_2)
+        {
+            Rs232_2_buf_rx_tx[Rs232_2.cnt_bt_rx_tx] = data;
+            Rs232_2.cnt_bt_rx_tx++;
+        }
+        else
+        {
+            fl_232_2.over = 1;
+        }
+    }
+
+    HAL_UART_Receive_IT(&huart4, &uart4_rx_byte, 1);
+}
+
+
+void Uart4_ProcessTxCallback()
+{
+    
+
+    if (Rs232_2.cnt_bt_rx_tx == 0)
+    {
+        // Передача закончена
+        Rs232_2.cnt_bt_rx_tx = 0;
+
+        Rs232_2.cnt_tm_tx_out = Rs232_2.vol_tm_tx_out;
+
+        if (Rs232_2.cnt_tm_tx_out == 0)
+        {
+            S5_OFF;
+
+            Rs232_2.cnt_tm_out = Rs232_2.vol_tm_out;
+
+            CLR_RTS2;
+
+            // Переход в режим приема
+             disable_rx4 = 0;
+            HAL_UART_Receive_IT(&huart4, &uart4_rx_byte, 1);
+        }
+
+        return;
+    }
+
+    // Передаем следующий байт
+    uart4_tx_byte = *Rs232_2.p_data485++;
+
+    Rs232_2.cnt_bt_rx_tx--;
+
+    HAL_UART_Transmit_IT(&huart4, &uart4_tx_byte, 1);
+}
+
+
+// end uart4
+
+
+/**********
+*
+*
+*
+***********/
+
+//  adc
+
+
+void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc) {
+  float vsense;
+  uint16_t adc_raw;
+  if (hadc == NULL)
+    return;
+
+  if (hadc->Instance == ADC1) {
+    fl_wdt.from_adc = 1;
+    /* adc_buffer[0] -> ADC1_IN15, adc_buffer[1] -> ADC1_IN8 */
+    Channel1 = adc_buffer[0];
+    Channel2 = adc_buffer[1];
+    adc_raw = adc_buffer[2]; // Internal temperature sensor value
+    modbus_mem1[AD_TEMP] = adc_raw;
+    // Для Vref = 3.3 В и ADC 10 бит
+     vsense = ((float)adc_raw * 3.3f) / 1023.0f; 
+     temperatura = (((vsense - 0.76f) / 0.0025f) +25.0f);
+    summa_adc[0] = summa_adc[0] + Channel1;
+    summa_adc[1] = summa_adc[1] + Channel2;
+    count_summa_adc[0]++;
+    if (count_summa_adc[0] == 10) {
+      
+      count_summa_adc[0] = 0;
+      modbus_mem1[AD_TIT1] = summa_adc[1] / 10;
+      modbus_mem1[AD_TIT1 + 1] = summa_adc[0] / 10;    // тит1 тит2 наоборт
+      summa_adc[0] = 0;
+      summa_adc[1] = 0;
+    }
+  }
+}
+
+//  end adc
+
+
+/**********
+*
+*
+*
+***********/
+
+//  exti
+
+
+void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
+  if (GPIO_Pin == GPIO_PIN_6) {
+
+  if (sel_modul != 1) {
+    if (HAL_GPIO_ReadPin(IO1_PORT, IO1_PIN) == GPIO_PIN_SET)
+  
+      modbus_mem1[AD_TS] = modbus_mem1[AD_TS] & (~0x01);
+    else {
+      modbus_mem1[AD_TS] = modbus_mem1[AD_TS] | 0x01;
+      // cnt_tii[0]++;
+      // modbus_mem1[0]=cnt_tii[0];
+      modbus_mem1[AD_TII1]++;
+      arr_tii_32[0]++;
+    }
+  } else {
+     if (HAL_GPIO_ReadPin(IO1_PORT, IO1_PIN) == GPIO_PIN_SET)
+     return;
+    bit_registr1 = bit_registr1 | DS_DETECT;
+    // EIMSK=EIMSK & ~ 0x02;    // disable myself
+    HAL_NVIC_DisableIRQ(EXTI9_5_IRQn);
+    
+  }
+    
+  }
+}
+
+//  end exti
+

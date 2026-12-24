@@ -8,6 +8,8 @@
 //#include <inavr.h>
 //#include <iom2560.h>
 #include <string.h>
+#include <uart1.h>
+#include <uart2.h>
 extern unsigned char state_led_md;
 // 23.03.07 включение PAP для сименса
 
@@ -15,6 +17,7 @@ extern unsigned char state_led_md;
 // void st_gprs_att(void);
 FL_AT_COM fl_at_com;
 extern UART_HandleTypeDef huart1, huart2;
+unsigned char check_dcd(void);
 void lock_it(void);
 
 const char stm_pin1_ok[] = {'S', 'T', 'M', ':', 'p', 'i', 'n', ' ',
@@ -331,7 +334,7 @@ void at_com_tx(unsigned char cnt) {
     HAL_UART_Transmit_IT(&huart1, &uart1_tx_byte, 1);
     if (Regim == RG_DEBAG)
     //  UDR3 = At_com.buf[0];
-  HAL_UART_Transmit(&huart2, &uart1_tx_byte, 1),10;
+  HAL_UART_Transmit(&huart2, &uart1_tx_byte, 1, 10);
 
     return;
 
@@ -423,7 +426,7 @@ uart1_tx_byte = At_com.buf[0];
     HAL_UART_Transmit_IT(&huart1, &uart1_tx_byte, 1);
     if (Regim == RG_DEBAG)
     //  UDR3 = At_com.buf[0];
-  HAL_UART_Transmit(&huart2, &uart1_tx_byte, 1),10;
+  HAL_UART_Transmit(&huart2, &uart1_tx_byte, 1 ,10);
 
 }
 
@@ -985,7 +988,7 @@ unsigned char at_com_scen_stm_sc(unsigned char *cnt, unsigned char *rp) {
         (fl_at_com.ok == 1)) {
 
   //    if ((PINE & DCD0) || (fl_at_com.ok == 1)) {
-  if ((HAL_GPIO_ReadPin(DCD0_PORT,DCD0_PIN) == 0) || (fl_at_com.ok == 1)) {
+  if ((check_dcd() == 0) || (fl_at_com.ok == 1)) {
         event_modem = EVM_AT_OK;
         return (1);
       } else {
@@ -1100,7 +1103,7 @@ unsigned char at_com_scen_stm_dc_1(unsigned char *cnt, unsigned char *rp) {
 
   case PAUSA4:
    // if ((PINE & DCD0) == 0) {
-   if (HAL_GPIO_ReadPin(DCD0_PORT,DCD0_PIN)) {
+   if (check_dcd()) {
       event_modem = EVM_AT_OK;
       return (1);
     } else {

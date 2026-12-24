@@ -13,10 +13,13 @@
 #define DCD0_PORT GPIOC
 #define DCD0_PIN  GPIO_PIN_8
 
-#define RTS1_PORT GPIOB
-#define RTS1_PIN  GPIO_PIN_12
-#define RTS3_PORT GPIOA
-#define RTS3_PIN  GPIO_PIN_4
+//#define RI0_PORT GPIOC
+//#define RI0_PIN  GPIO_PIN_7
+
+#define RTS3_PORT GPIOB
+#define RTS3_PIN  GPIO_PIN_12
+#define RTS1_PORT GPIOA
+#define RTS1_PIN  GPIO_PIN_4
 
 #define RTS2_PORT GPIOC
 #define RTS2_PIN  GPIO_PIN_2
@@ -46,22 +49,22 @@
 
 
 
-#define CLR_RTS0\
+#define CLR_RTS0 \
 {\
   HAL_GPIO_WritePin(RTS0_PORT, RTS0_PIN, GPIO_PIN_SET);\
  }
 
-#define SET_RTS0\
+#define SET_RTS0 \
 {\
   HAL_GPIO_WritePin(RTS0_PORT, RTS0_PIN, GPIO_PIN_RESET);\
  }
 
-#define CLR_DTR0\
+#define CLR_DTR0 \
 {\
   HAL_GPIO_WritePin(DTR0_PORT, DTR0_PIN, GPIO_PIN_SET);\
  }
 
-#define SET_DTR0\
+#define SET_DTR0 \
 {\
   HAL_GPIO_WritePin(DTR0_PORT, DTR0_PIN, GPIO_PIN_RESET);\
  }
@@ -73,7 +76,7 @@
 
 //���� ����� �1 (RS-485 �1)//////////////////////////////////////////////////////////
 
-#define PIN_OUT_PORT1\
+#define PIN_OUT_PORT1 \
 {\
   gpio_init.Pin = RTS1_PIN;\
   gpio_init.Mode = GPIO_MODE_OUTPUT_PP;\
@@ -82,11 +85,11 @@
   HAL_GPIO_Init(RTS1_PORT, &gpio_init);\
  }
 
-#define SET_RTS1\
+#define SET_RTS1 \
 {\
   HAL_GPIO_WritePin(RTS1_PORT, RTS1_PIN, GPIO_PIN_SET);\
  }
-#define CLR_RTS1\
+#define CLR_RTS1 \
 {\
   HAL_GPIO_WritePin(RTS1_PORT, RTS1_PIN, GPIO_PIN_RESET);\
  }
@@ -96,7 +99,7 @@
 
 //���� ����� �3 (RS-485 �2)///////////////////////////////////////////////////////////////
 
-#define PIN_OUT_PORT3\
+#define PIN_OUT_PORT3 \
 {\
   gpio_init.Pin = RTS3_PIN;\
   gpio_init.Mode = GPIO_MODE_OUTPUT_PP;\
@@ -105,11 +108,11 @@
   HAL_GPIO_Init(RTS3_PORT, &gpio_init);\
  }
 
-#define SET_RTS3\
+#define SET_RTS3 \
 {\
   HAL_GPIO_WritePin(RTS3_PORT, RTS3_PIN, GPIO_PIN_SET);\
  }
-#define CLR_RTS3\
+#define CLR_RTS3 \
 {\
   HAL_GPIO_WritePin(RTS3_PORT, RTS3_PIN, GPIO_PIN_RESET);\
  }
@@ -122,7 +125,7 @@
 
 
 //������������ ��� �� �����
-#define PIN_OUT_PORT2\
+#define PIN_OUT_PORT2 \
 {\
   gpio_init.Pin = RTS2_PIN;\
   gpio_init.Mode = GPIO_MODE_OUTPUT_PP;\
@@ -131,12 +134,12 @@
   HAL_GPIO_Init(RTS2_PORT, &gpio_init);\
  }
 
-#define CLR_RTS2\
+#define CLR_RTS2 \
 {\
   HAL_GPIO_WritePin(RTS2_PORT, RTS2_PIN, GPIO_PIN_SET);\
  }
 
-#define SET_RTS2\
+#define SET_RTS2 \
 {\
   HAL_GPIO_WritePin(RTS2_PORT, RTS2_PIN, GPIO_PIN_RESET);\
  }
@@ -147,7 +150,7 @@
 
 //���� ��������� ������� ������/////////////////////////////////
 //������������ ��� �� �����
-#define PIN_OUT_PWR\
+#define PIN_OUT_PWR \
 {\
   gpio_init.Pin = PWR_PIN;\
   gpio_init.Mode = GPIO_MODE_OUTPUT_PP;\
@@ -156,12 +159,12 @@
   HAL_GPIO_Init(PWR_PORT, &gpio_init);\
  }
 
-#define SET_PWR\
+#define SET_PWR \
 {\
   HAL_GPIO_WritePin(PWR_PORT, PWR_PIN, GPIO_PIN_SET);\
  }
 
-#define CLR_PWR\
+#define CLR_PWR \
 {\
   HAL_GPIO_WritePin(PWR_PORT, PWR_PIN, GPIO_PIN_RESET);\
  }
@@ -173,7 +176,7 @@
 //���� ��������� ������/////////////////////////////////
 
 //������������ ��� �� �����
-#define PIN_OUT_PWRK\
+#define PIN_OUT_PWRK \
 {\
   gpio_init.Pin = PWRK_PIN;\
   gpio_init.Mode = GPIO_MODE_OUTPUT_PP;\
@@ -182,12 +185,12 @@
   HAL_GPIO_Init(PWRK_PORT, &gpio_init);\
  }
 
-#define SET_PWRK\
+#define SET_PWRK \
 {\
   HAL_GPIO_WritePin(PWRK_PORT, PWRK_PIN, GPIO_PIN_SET);\
  }
 
-#define CLR_PWRK\
+#define CLR_PWRK \
 {\
   HAL_GPIO_WritePin(PWRK_PORT, PWRK_PIN, GPIO_PIN_RESET);\
  }
@@ -202,15 +205,16 @@
 #define IO1  GPIO_PIN_6
 #define IO2  GPIO_PIN_15
 #define IO3  GPIO_PIN_14
-#define IO4  GPIO_PIN_4
-#define IO5  GPIO_PIN_13
-#define IO6  GPIO_PIN_5
-#define IO7  GPIO_PIN_6
-#define IO8  GPIO_PIN_7
+#define IO4  GPIO_PIN_13
+#define IO5  GPIO_PIN_5
+#define IO6  GPIO_PIN_6
+
+#define IO7  GPIO_PIN_2
+#define IO8  GPIO_PIN_1
 #define IO9  GPIO_PIN_5
 #define IO10 GPIO_PIN_0
-#define IO11 GPIO_PIN_1
-#define IO12 GPIO_PIN_2
+#define IO11 GPIO_PIN_4
+#define IO12 GPIO_PIN_7
 
 #define IO1_PORT GPIOC
 #define IO1_PIN  GPIO_PIN_6
@@ -229,12 +233,12 @@
 
 #define IO6_PORT GPIOA
 #define IO6_PIN  GPIO_PIN_6
+//
+#define IO7_PORT GPIOB
+#define IO7_PIN  GPIO_PIN_2
 
-#define IO7_PORT GPIOA
-#define IO7_PIN  GPIO_PIN_7
-
-#define IO8_PORT GPIOC
-#define IO8_PIN  GPIO_PIN_4
+#define IO8_PORT GPIOB
+#define IO8_PIN  GPIO_PIN_1
 
 #define IO9_PORT GPIOC
 #define IO9_PIN  GPIO_PIN_5
@@ -242,21 +246,20 @@
 #define IO10_PORT GPIOB
 #define IO10_PIN  GPIO_PIN_0
 
-#define IO11_PORT GPIOB
-#define IO11_PIN  GPIO_PIN_1
+#define IO11_PORT GPIOC
+#define IO11_PIN  GPIO_PIN_4
 
-#define IO12_PORT GPIOB
-#define IO12_PIN  GPIO_PIN_2
+#define IO12_PORT GPIOA
+#define IO12_PIN  GPIO_PIN_7
 
 #define TCH_I  GPIO_PIN_6
-
-#define PIN_IN_TS1_8\
+// IO1 уже определен выше как прерывание
+#define PIN_IN_TS1_8 \
 {\
   GPIO_InitTypeDef gpio_init = {0};\
   gpio_init.Mode = GPIO_MODE_INPUT;\
   gpio_init.Pull = GPIO_PULLUP;\
   gpio_init.Speed = GPIO_SPEED_FREQ_LOW;\
-  gpio_init.Pin = IO1_PIN; HAL_GPIO_Init(IO1_PORT, &gpio_init);\
   gpio_init.Pin = IO2_PIN; HAL_GPIO_Init(IO2_PORT, &gpio_init);\
   gpio_init.Pin = IO6_PIN; HAL_GPIO_Init(IO6_PORT, &gpio_init);\
   gpio_init.Pin = IO8_PIN; HAL_GPIO_Init(IO8_PORT, &gpio_init);\
@@ -264,10 +267,9 @@
   gpio_init.Pin = IO5_PIN; HAL_GPIO_Init(IO5_PORT, &gpio_init);\
   gpio_init.Pin = IO7_PIN; HAL_GPIO_Init(IO7_PORT, &gpio_init);\
   gpio_init.Pin = IO4_PIN; HAL_GPIO_Init(IO4_PORT, &gpio_init);\
-  
 }
 
-#define PIN_IN_MKD1_5\
+#define PIN_IN_MKD1_5 \
 {\
   GPIO_InitTypeDef gpio_init = {0};\
   gpio_init.Mode = GPIO_MODE_INPUT;\
@@ -287,7 +289,7 @@
   HAL_GPIO_Init(IO7_PORT, &gpio_init);\
 }
 
-#define PIN_OUT_TU\
+#define PIN_OUT_TU \
 {\
   GPIO_InitTypeDef gpio_init = {0};\
   gpio_init.Pin = IO11_PIN;\
@@ -300,47 +302,47 @@
 }
 
 
-#define TU2_ON\
+#define TU2_ON \
 {\
   HAL_GPIO_WritePin(IO12_PORT, IO12_PIN, GPIO_PIN_SET);\
 }
 
-#define TU2_OFF\
+#define TU2_OFF \
 {\
   HAL_GPIO_WritePin(IO12_PORT, IO12_PIN, GPIO_PIN_RESET);\
 }
 
-#define SOUND_ON\
+#define SOUND_ON \
 {\
   HAL_GPIO_WritePin(IO12_PORT, IO12_PIN, GPIO_PIN_SET);\
 }
 
-#define SOUND_OFF\
+#define SOUND_OFF \
 {\
   HAL_GPIO_WritePin(IO12_PORT, IO12_PIN, GPIO_PIN_RESET);\
 }
 
-#define TU1_ON\
+#define TU1_ON \
 {\
   HAL_GPIO_WritePin(IO11_PORT, IO11_PIN, GPIO_PIN_SET);\
 }
 
-#define TU1_OFF\
+#define TU1_OFF \
 {\
   HAL_GPIO_WritePin(IO11_PORT, IO11_PIN, GPIO_PIN_RESET);\
 }
 
-#define ST_SHL_ON\
+#define ST_SHL_ON \
 {\
   HAL_GPIO_WritePin(IO11_PORT, IO11_PIN, GPIO_PIN_SET);\
 }
 
-#define ST_SHL_OFF\
+#define ST_SHL_OFF \
 {\
   HAL_GPIO_WritePin(IO11_PORT, IO11_PIN, GPIO_PIN_RESET);\
 }
 
-#define PIN_OUT_MKD\
+#define PIN_OUT_MKD \
 {\
   GPIO_InitTypeDef gpio_init = {0};\
   gpio_init.Pin = IO2_PIN;\
@@ -353,22 +355,22 @@
   HAL_GPIO_Init(IO7_PORT, &gpio_init);\
 }
 
-#define TCH_O_ONE\
+#define TCH_O_ONE \
 {\
   HAL_GPIO_WritePin(IO2_PORT, IO2_PIN, GPIO_PIN_SET);\
 }
 
-#define TCH_O_ZERO\
+#define TCH_O_ZERO \
 {\
   HAL_GPIO_WritePin(IO2_PORT, IO2_PIN, GPIO_PIN_RESET);\
 }
 
-#define SOST_ON\
+#define SOST_ON \
 {\
   HAL_GPIO_WritePin(IO7_PORT, IO7_PIN, GPIO_PIN_SET);\
 }
 
-#define SOST_OFF\
+#define SOST_OFF \
 {\
   HAL_GPIO_WritePin(IO7_PORT, IO7_PIN, GPIO_PIN_RESET);\
 }
@@ -376,7 +378,7 @@
 //���� ���������� SIM////////////////////////////////////////////////////////////////////
 
 
-#define PIN_OUT_SIM\
+#define PIN_OUT_SIM \
 {\
   gpio_init.Pin = C_SIM1_PIN;\
   gpio_init.Mode = GPIO_MODE_OUTPUT_PP;\
@@ -387,13 +389,13 @@
   HAL_GPIO_Init(C_SIM2_PORT, &gpio_init);\
  }
 
-#define SET_SIM1\
+#define SET_SIM1 \
 {\
   HAL_GPIO_WritePin(C_SIM2_PORT, C_SIM2_PIN, GPIO_PIN_RESET);\
   HAL_GPIO_WritePin(C_SIM1_PORT, C_SIM1_PIN, GPIO_PIN_SET);\
  }
 
-#define SET_SIM2\
+#define SET_SIM2 \
 {\
   HAL_GPIO_WritePin(C_SIM1_PORT, C_SIM1_PIN, GPIO_PIN_RESET);\
   HAL_GPIO_WritePin(C_SIM2_PORT, C_SIM2_PIN, GPIO_PIN_SET);\
@@ -406,7 +408,7 @@
 //���� ��������� TEN /////////////////////////////////
 
 //������������ ��� �� �����
-#define PIN_OUT_TEN\
+#define PIN_OUT_TEN \
 {\
   gpio_init.Pin = TEN_PIN;\
   gpio_init.Mode = GPIO_MODE_OUTPUT_PP;\
@@ -415,12 +417,12 @@
   HAL_GPIO_Init(TEN_PORT, &gpio_init);\
  }
 
-#define SET_TEN\
+#define SET_TEN \
 {\
   HAL_GPIO_WritePin(TEN_PORT, TEN_PIN, GPIO_PIN_SET);\
  }
 
-#define CLR_TEN\
+#define CLR_TEN \
 {\
   HAL_GPIO_WritePin(TEN_PORT, TEN_PIN, GPIO_PIN_RESET);\
  }
@@ -431,7 +433,7 @@
 
 
 //������������ ��� �� �����
-#define PIN_OUT_S1\
+#define PIN_OUT_S1 \
 {\
   gpio_init.Pin = S1_R_PIN;\
   gpio_init.Mode = GPIO_MODE_OUTPUT_PP;\
@@ -442,7 +444,7 @@
   HAL_GPIO_Init(S1_G_PORT, &gpio_init);\
  }
 
-#define PIN_OUT_S2_S5\
+#define PIN_OUT_S2_S5 \
 {\
   gpio_init.Pin = S2_R_PIN;\
   gpio_init.Mode = GPIO_MODE_OUTPUT_PP;\
@@ -451,30 +453,29 @@
   HAL_GPIO_Init(S2_R_PORT, &gpio_init);\
   gpio_init.Pin = S2_G_PIN;\
   HAL_GPIO_Init(S2_G_PORT, &gpio_init);\
-
  }
 ///S1
-#define S1_OFF\
+#define S1_OFF \
 {\
   HAL_GPIO_WritePin(S1_R_PORT, S1_R_PIN, GPIO_PIN_RESET);\
   HAL_GPIO_WritePin(S1_G_PORT, S1_G_PIN, GPIO_PIN_RESET);\
  }
-#define S1_YL\
+#define S1_YL \
 {\
   HAL_GPIO_WritePin(S1_R_PORT, S1_R_PIN, GPIO_PIN_SET);\
   HAL_GPIO_WritePin(S1_G_PORT, S1_G_PIN, GPIO_PIN_SET);\
  }
-#define S1_RD\
+#define S1_RD \
 {\
   HAL_GPIO_WritePin(S1_R_PORT, S1_R_PIN, GPIO_PIN_SET);\
   HAL_GPIO_WritePin(S1_G_PORT, S1_G_PIN, GPIO_PIN_RESET);\
  }
-#define S1_GR\
+#define S1_GR \
 {\
   HAL_GPIO_WritePin(S1_R_PORT, S1_R_PIN, GPIO_PIN_RESET);\
   HAL_GPIO_WritePin(S1_G_PORT, S1_G_PIN, GPIO_PIN_SET);\
  }
-#define S1_CH\
+#define S1_CH \
 {\
   HAL_GPIO_TogglePin(S1_R_PORT, S1_R_PIN);\
   HAL_GPIO_TogglePin(S1_G_PORT, S1_G_PIN);\
@@ -482,27 +483,27 @@
 
 
 ///S2
-#define S2_OFF\
+#define S2_OFF \
 {\
   HAL_GPIO_WritePin(S2_R_PORT, S2_R_PIN, GPIO_PIN_RESET);\
   HAL_GPIO_WritePin(S2_G_PORT, S2_G_PIN, GPIO_PIN_RESET);\
  }
-#define S2_YL\
+#define S2_YL \
 {\
   HAL_GPIO_WritePin(S2_R_PORT, S2_R_PIN, GPIO_PIN_SET);\
   HAL_GPIO_WritePin(S2_G_PORT, S2_G_PIN, GPIO_PIN_SET);\
  }
-#define S2_RD\
+#define S2_RD \
 {\
   HAL_GPIO_WritePin(S2_R_PORT, S2_R_PIN, GPIO_PIN_SET);\
   HAL_GPIO_WritePin(S2_G_PORT, S2_G_PIN, GPIO_PIN_RESET);\
  }
-#define S2_GR\
+#define S2_GR \
 {\
   HAL_GPIO_WritePin(S2_R_PORT, S2_R_PIN, GPIO_PIN_RESET);\
   HAL_GPIO_WritePin(S2_G_PORT, S2_G_PIN, GPIO_PIN_SET);\
  }
-#define S2_CH\
+#define S2_CH \
 {\
   HAL_GPIO_TogglePin(S2_R_PORT, S2_R_PIN);\
   HAL_GPIO_TogglePin(S2_G_PORT, S2_G_PIN);\
@@ -510,68 +511,68 @@
 
 
 ///S3
-#define S3_OFF\
+#define S3_OFF \
 {\
   __NOP();\
    }
-#define S3_YL\
+#define S3_YL \
 {\
   __NOP();\
    }
-#define S3_RD\
+#define S3_RD \
 {\
   __NOP();\
    }
-#define S3_GR\
+#define S3_GR \
 {\
   __NOP();\
    }
-#define S3_CH\
+#define S3_CH \
 {\
   __NOP();\
   }
 
 
 ///S4
-#define S4_OFF\
+#define S4_OFF \
 {\
   __NOP();\
   }
-#define S4_YL\
+#define S4_YL \
 {\
   __NOP();\
   }
-#define S4_RD\
+#define S4_RD \
 {\
   __NOP();\
   }
-#define S4_GR\
+#define S4_GR \
 {\
   __NOP();\
   }
-#define S4_CH\
+#define S4_CH \
 {\
   __NOP();\
   }
 
 ///S5
-#define S5_OFF\
+#define S5_OFF \
 {\
   __NOP();\
   }
-#define S5_YL\
+#define S5_YL \
 {\
   __NOP();\
   }
-#define S5_RD\
+#define S5_RD \
 {\
   __NOP();\
   }
-#define S5_GR\
+#define S5_GR \
 {\
   __NOP();\
    }
-#define S5_CH\
+#define S5_CH \
 {\
   __NOP();\
   }
@@ -595,20 +596,20 @@
 #define TS3_PORT   GPIOB
 #define TS3_PIN    GPIO_PIN_14
 
-#define TS4_PORT   GPIOC
-#define TS4_PIN    GPIO_PIN_4
+#define TS4_PORT   GPIOB
+#define TS4_PIN    GPIO_PIN_13
 
-#define TS5_PORT   GPIOB
-#define TS5_PIN    GPIO_PIN_13
+#define TS5_PORT   GPIOA
+#define TS5_PIN    GPIO_PIN_5
 
 #define TS6_PORT   GPIOA
-#define TS6_PIN    GPIO_PIN_5
+#define TS6_PIN    GPIO_PIN_6
 
-#define TS7_PORT   GPIOA
-#define TS7_PIN    GPIO_PIN_6
+#define TS7_PORT   GPIOB
+#define TS7_PIN    GPIO_PIN_2
 
-#define TS8_PORT   GPIOA
-#define TS8_PIN    GPIO_PIN_7
+#define TS8_PORT   GPIOB
+#define TS8_PIN    GPIO_PIN_1
 
 
 #define TSS1_PORT   GPIOC
@@ -617,10 +618,10 @@
 #define TSS2_PORT   GPIOC
 #define TSS2_PIN    GPIO_PIN_1
 
-#define TU1_PORT   GPIOB
-#define TU1_PIN    GPIO_PIN_1
+#define TU1_PORT   GPIOC
+#define TU1_PIN    GPIO_PIN_4
 
-#define TU2_PORT   GPIOB
-#define TU2_PIN    GPIO_PIN_2
+#define TU2_PORT   GPIOA
+#define TU2_PIN    GPIO_PIN_7
 
 

@@ -15,14 +15,23 @@
 #include "map_mbus.h"
 #include "ozu_map.h"
 #include "ver_api.h"
+#include "uart1.h"
+#include "uart2.h"
+#include "firmware.h"
+#include "sram_rtc.h"
 //#include <inavr.h>
 //#include <iom2560.h>
 
 // адоптированный обрезанный стек PPP 14.09.07
 
-#define VERSION_API 77
+//#define VERSION_API 77
+void long_delay(uint32_t period);
+extern IWDG_HandleTypeDef hiwdg;
+extern uint8_t firmwareFlag;
+extern uint8_t ppp_tx_uart1_byte;
+extern uint8_t ppp_tx_uart2_byte;
 
-
+uint16_t global_crc_allPage;
 extern unsigned char k_a_tit[2];
 extern union {
   unsigned char mb[SEG3 * 2]; // байтовый массив
@@ -73,7 +82,8 @@ void reload_apl_HUGE(void);
 
 void send_info(char size, char const *p, unsigned char fl_id,
                unsigned char id);
-
+void send_info_ura(char size, char const *p, unsigned char fl_id,
+               uint16_t id);
 //const char gluk[]= {'g','l','u','k'};
 //const char gluk1[]= {'g','l','u','k','1'};
 
@@ -533,7 +543,7 @@ void TestLastPage(void)
                                    
                                     uint16_t total_kol_page=cnt_pg+1;
                                     
-                                    
+                                    send_info_ura( sizeof("total page"), "total page", 1, total_kol_page);
                                     fl_pg_out.end_pg=0;
                                     //fl_pg_out.yes_crc=0; //???????? ???? ????????????
                                     if (fl_pg_out.ch_crc==1)
@@ -556,6 +566,8 @@ void TestLastPage(void)
                                             }
                                          
                                        __enable_irq();
+                                       global_crc_allPage = length;
+                                        send_info_ura(sizeof("pg_crc calc"), "pg_crc calc", 1, global_crc_allPage);
                                        if(length == pg_crc)
                                         {  
                                          reboot_byte=0x55;
@@ -575,6 +587,7 @@ void TestLastPage(void)
                                
                                   }  
                                   // признак последняя страница
+                                 
                          }               
 
 /////////////////////////////////////////////////////////////////////////////
@@ -614,10 +627,10 @@ void prov_uk_in(void) {
     event_modem = EVM_PPP_ERR; // переполнение буфера
 }
 
-void sendBytePPP(uint_8 data)
+void sendBytePPP(unsigned char data)
 {
   ppp_tx_uart1_byte = data;
-      UART1_Transmit_IT(&ppp_tx_uart1_byte, 1U);
+      UART1_TransmitByte_IT(ppp_tx_uart1_byte);
 
       if (Regim == RG_DEBAG) {
         ppp_tx_uart2_byte = data;
@@ -722,7 +735,7 @@ void run_lcp_act(void) {
 
     break;
 
-  case SCR:
+  case S2CR:
 
     fl_lcp.act_lcp_end = 0;
     buf_tx_232[0] = 0x7e;
@@ -905,7 +918,7 @@ void monitor_act_PAP(void) {
     uint16_t word;
   } temp;
 
-  if ((pap_act_buf == SCR) && (fl_pap.act_pap_end == 1) &&
+  if ((pap_act_buf == S2CR) && (fl_pap.act_pap_end == 1) &&
       (fl_lcp.act_lcp_end == 1) && (fl_ipcp.act_ipcp_end == 1) &&
       (fl_ip.act_ip_end == 1)) {
 
@@ -1015,7 +1028,7 @@ void monitor_event_PAP(void) {
       // cnt_rst_pap=vol_cnt_rst_pap;
       fl_pap.pap_tm_out_en = 1;
       fl_pap.act_pap_end = 1;
-      pap_act_buf = SCR;
+      pap_act_buf = S2CR;
       PAP_state = SEND_REQ;
       return;
     }
@@ -1031,7 +1044,7 @@ void monitor_event_PAP(void) {
     case SEND_REQ:
       // vol_cnt_rst_pap=VOL_PAP_MC;
       cnt_pap_tm_out = VOL_PAP_TM_OUT;
-      pap_act_buf = SCR;
+      pap_act_buf = S2CR;
       PAP_state = SEND_REQ;
       return;
     }
@@ -1086,7 +1099,7 @@ void monitor_event_LCP(void) {
       // vol_cnt_rst_lcp=VOL_LCP_MC;
       LCP_act_buf[uk_in_act_LCP] = IRC;
       prov_uk_in();
-      LCP_act_buf[uk_in_act_LCP] = SCR;
+      LCP_act_buf[uk_in_act_LCP] = S2CR;
       prov_uk_in();
       LCP_state = SEND_REQ;
 
@@ -1105,7 +1118,7 @@ void monitor_event_LCP(void) {
       //  vol_cnt_rst_lcp=VOL_LCP_MC;
       LCP_act_buf[uk_in_act_LCP] = IRC;
       prov_uk_in();
-      LCP_act_buf[uk_in_act_LCP] = SCR;
+      LCP_act_buf[uk_in_act_LCP] = S2CR;
       prov_uk_in();
       LCP_state = SEND_REQ;
       return;
@@ -1113,7 +1126,7 @@ void monitor_event_LCP(void) {
       // vol_cnt_rst_lcp=VOL_LCP_MC;
       LCP_act_buf[uk_in_act_LCP] = IRC;
       prov_uk_in();
-      LCP_act_buf[uk_in_act_LCP] = SCR;
+      LCP_act_buf[uk_in_act_LCP] = S2CR;
       prov_uk_in();
       LCP_state = SEND_REQ;
       return;
@@ -1121,7 +1134,7 @@ void monitor_event_LCP(void) {
       // vol_cnt_rst_lcp=VOL_LCP_MC;
       LCP_act_buf[uk_in_act_LCP] = IRC;
       prov_uk_in();
-      LCP_act_buf[uk_in_act_LCP] = SCR;
+      LCP_act_buf[uk_in_act_LCP] = S2CR;
       prov_uk_in();
       LCP_state = SEND_ACK;
       return;
@@ -1162,7 +1175,7 @@ void monitor_event_LCP(void) {
       LCP_act_buf[uk_in_act_LCP] = IRC;
       prov_uk_in();
       //    vol_cnt_rst_lcp=VOL_LCP_MC;
-      LCP_act_buf[uk_in_act_LCP] = SCR;
+      LCP_act_buf[uk_in_act_LCP] = S2CR;
       prov_uk_in();
       LCP_act_buf[uk_in_act_LCP] = SCA;
       prov_uk_in();
@@ -1201,7 +1214,7 @@ void monitor_event_LCP(void) {
       //     vol_cnt_rst_lcp=VOL_LCP_MC;
       LCP_act_buf[uk_in_act_LCP] = IRC;
       prov_uk_in();
-      LCP_act_buf[uk_in_act_LCP] = SCR;
+      LCP_act_buf[uk_in_act_LCP] = S2CR;
       prov_uk_in();
       LCP_act_buf[uk_in_act_LCP] = SCN;
       prov_uk_in();
@@ -1227,7 +1240,7 @@ void monitor_event_LCP(void) {
       //    vol_cnt_rst_lcp=VOL_LCP_MC;
       LCP_act_buf[uk_in_act_LCP] = IRC;
       prov_uk_in();
-      LCP_act_buf[uk_in_act_LCP] = SCR;
+      LCP_act_buf[uk_in_act_LCP] = S2CR;
       prov_uk_in();
       LCP_state = SEND_REQ;
       return;
@@ -1246,7 +1259,7 @@ void monitor_event_LCP(void) {
       prov_uk_in();
       LCP_act_buf[uk_in_act_LCP] = TLD;
       prov_uk_in();
-      LCP_act_buf[uk_in_act_LCP] = SCR;
+      LCP_act_buf[uk_in_act_LCP] = S2CR;
       prov_uk_in();
       LCP_state = SEND_REQ;
 
@@ -1261,7 +1274,7 @@ void monitor_event_LCP(void) {
       //   vol_cnt_rst_lcp=VOL_LCP_MC;
       LCP_act_buf[uk_in_act_LCP] = IRC;
       prov_uk_in();
-      LCP_act_buf[uk_in_act_LCP] = SCR;
+      LCP_act_buf[uk_in_act_LCP] = S2CR;
       prov_uk_in();
       LCP_state = SEND_REQ;
 
@@ -1270,7 +1283,7 @@ void monitor_event_LCP(void) {
       //    vol_cnt_rst_lcp=VOL_LCP_MC;
       LCP_act_buf[uk_in_act_LCP] = IRC;
       prov_uk_in();
-      LCP_act_buf[uk_in_act_LCP] = SCR;
+      LCP_act_buf[uk_in_act_LCP] = S2CR;
       prov_uk_in();
       LCP_state = SEND_REQ;
 
@@ -1279,7 +1292,7 @@ void monitor_event_LCP(void) {
       //    vol_cnt_rst_lcp=VOL_LCP_MC;
       LCP_act_buf[uk_in_act_LCP] = IRC;
       prov_uk_in();
-      LCP_act_buf[uk_in_act_LCP] = SCR;
+      LCP_act_buf[uk_in_act_LCP] = S2CR;
       prov_uk_in();
       LCP_state = SEND_ACK;
 
@@ -1290,7 +1303,7 @@ void monitor_event_LCP(void) {
       //     vol_cnt_rst_lcp=VOL_LCP_MC;
       LCP_act_buf[uk_in_act_LCP] = IRC;
       prov_uk_in();
-      LCP_act_buf[uk_in_act_LCP] = SCR;
+      LCP_act_buf[uk_in_act_LCP] = S2CR;
       prov_uk_in();
       LCP_state = SEND_REQ;
 
@@ -1343,7 +1356,7 @@ void run_ipcp_act(void) {
 
     break;
 
-  case SCR:
+  case S2CR:
 
     fl_ipcp.act_ipcp_end = 0;
 
@@ -1612,7 +1625,7 @@ void monitor_event_IPCP(void) {
       // vol_cnt_rst_ipcp=VOL_IPCP_MC;
       IPCP_act_buf[uk_in_act_IPCP] = IRC;
       prov_uk_in_ipcp();
-      IPCP_act_buf[uk_in_act_IPCP] = SCR;
+      IPCP_act_buf[uk_in_act_IPCP] = S2CR;
       prov_uk_in_ipcp();
       IPCP_state = SEND_REQ;
 
@@ -1631,7 +1644,7 @@ void monitor_event_IPCP(void) {
       // vol_cnt_rst_ipcp=VOL_IPCP_MC;
       IPCP_act_buf[uk_in_act_IPCP] = IRC;
       prov_uk_in_ipcp();
-      IPCP_act_buf[uk_in_act_IPCP] = SCR;
+      IPCP_act_buf[uk_in_act_IPCP] = S2CR;
       prov_uk_in_ipcp();
       IPCP_state = SEND_REQ;
       return;
@@ -1639,7 +1652,7 @@ void monitor_event_IPCP(void) {
       // vol_cnt_rst_ipcp=VOL_IPCP_MC;
       IPCP_act_buf[uk_in_act_IPCP] = IRC;
       prov_uk_in_ipcp();
-      IPCP_act_buf[uk_in_act_IPCP] = SCR;
+      IPCP_act_buf[uk_in_act_IPCP] = S2CR;
       prov_uk_in_ipcp();
       IPCP_state = SEND_REQ;
       return;
@@ -1647,7 +1660,7 @@ void monitor_event_IPCP(void) {
       //  vol_cnt_rst_ipcp=VOL_IPCP_MC;
       IPCP_act_buf[uk_in_act_IPCP] = IRC;
       prov_uk_in_ipcp();
-      IPCP_act_buf[uk_in_act_IPCP] = SCR;
+      IPCP_act_buf[uk_in_act_IPCP] = S2CR;
       prov_uk_in_ipcp();
       IPCP_state = SEND_ACK;
       return;
@@ -1723,7 +1736,7 @@ void monitor_event_IPCP(void) {
                   // vol_cnt_rst_ipcp=VOL_IPCP_MC;
                    IPCP_act_buf[uk_in_act_IPCP]=IRC;
                    prov_uk_in_ipcp();
-                   IPCP_act_buf[uk_in_act_IPCP]=SCR;
+                   IPCP_act_buf[uk_in_act_IPCP]=S2CR;
                    prov_uk_in_ipcp();
                    IPCP_act_buf[uk_in_act_IPCP]=SCN;
                    prov_uk_in_ipcp();
@@ -1751,7 +1764,7 @@ void monitor_event_IPCP(void) {
       IPCP_act_buf[uk_in_act_IPCP] = IRC;
       prov_uk_in_ipcp();
       // vol_cnt_rst_ipcp=VOL_IPCP_MC;
-      IPCP_act_buf[uk_in_act_IPCP] = SCR;
+      IPCP_act_buf[uk_in_act_IPCP] = S2CR;
       prov_uk_in_ipcp();
       IPCP_state = SEND_REQ;
 
@@ -1773,7 +1786,7 @@ void monitor_event_IPCP(void) {
 
                    IPCP_act_buf[uk_in_act_IPCP]=IRC;
                    prov_uk_in_ipcp();
-                   IPCP_act_buf[uk_in_act_IPCP]=SCR;
+                   IPCP_act_buf[uk_in_act_IPCP]=S2CR;
                    prov_uk_in_ipcp();
                    IPCP_state=SEND_REQ;
 
@@ -1790,7 +1803,7 @@ void monitor_event_IPCP(void) {
       vol_cnt_rst_ipcp = VOL_IPCP_MC;
       IPCP_act_buf[uk_in_act_IPCP] = IRC;
       prov_uk_in_ipcp();
-      IPCP_act_buf[uk_in_act_IPCP] = SCR;
+      IPCP_act_buf[uk_in_act_IPCP] = S2CR;
       prov_uk_in_ipcp();
       IPCP_state = SEND_REQ;
 
@@ -1799,7 +1812,7 @@ void monitor_event_IPCP(void) {
       // vol_cnt_rst_ipcp=VOL_IPCP_MC;
       IPCP_act_buf[uk_in_act_IPCP] = IRC;
       prov_uk_in_ipcp();
-      IPCP_act_buf[uk_in_act_IPCP] = SCR;
+      IPCP_act_buf[uk_in_act_IPCP] = S2CR;
       prov_uk_in_ipcp();
       IPCP_state = SEND_REQ;
 
@@ -1808,7 +1821,7 @@ void monitor_event_IPCP(void) {
       // vol_cnt_rst_ipcp=VOL_IPCP_MC;
       IPCP_act_buf[uk_in_act_IPCP] = IRC;
       prov_uk_in_ipcp();
-      IPCP_act_buf[uk_in_act_IPCP] = SCR;
+      IPCP_act_buf[uk_in_act_IPCP] = S2CR;
       prov_uk_in_ipcp();
       IPCP_state = SEND_ACK;
 
@@ -1818,7 +1831,7 @@ void monitor_event_IPCP(void) {
       IPCP_act_buf[uk_in_act_IPCP] = IRC;
       prov_uk_in_ipcp();
       // vol_cnt_rst_ipcp=VOL_IPCP_MC;
-      IPCP_act_buf[uk_in_act_IPCP] = SCR;
+      IPCP_act_buf[uk_in_act_IPCP] = S2CR;
       prov_uk_in_ipcp();
       IPCP_state = SEND_REQ;
 
@@ -2986,7 +2999,7 @@ next_option:
       return (0);
     fl_pg_out.ch_crc = 1;
     pg_crc = *(uint16_t *)&buf_rx_ppp[ind + 2];
-
+    send_info_ura(sizeof("pg_crc from server"), "pg_crc from server", 1, pg_crc);
     //               send_info(sizeof(gluk),gluk,1,2);
 
     break;
@@ -3768,9 +3781,9 @@ unsigned char proc_udp_data(unsigned char *buf_rx_ppp,
           return (0);
         if ((buf_rx_ppp[offset + C1_DATA] & 0x80) == 0x80) {
           // стирание лог файла
-          __watchdog_reset();
+         HAL_IWDG_Refresh(&hiwdg);
           WrArrayToFlesh(BEG_BUF_LOG, 0, (L_LOG * 6), 0x01, 0x00);
-          __watchdog_reset();
+         HAL_IWDG_Refresh(&hiwdg);
           point_log_buf = 0;
           *(uint16_t *)&buf_tx_232[TR_OP_DATA + C1_DATA + 1] =
               L_CONF_LOG + 1;
@@ -3931,20 +3944,48 @@ device_bad:
 //                                код версии находится в таблице прерываний по адресу вектора OTG_FS
                                   if( ( cnt_pg == 0) && ( buf_rx_ppp[offset + C1_PORT + 4 + 0xE8] != VERSION_API ) ) goto device_bad;
 //
+               send_info_ura( sizeof("curent page"), "curent page", 1, cnt_pg);
+               struct {
+               uint8_t *src, *dst;
+               uint8_t buf_out[256];
+               uint8_t buf_in[256];
+               
+               uint16_t i ;
+               } selfP;
+
+               selfP.src = &buf_rx_ppp[offset + C1_PORT + 4];
+               selfP.dst = &selfP.buf_out[0];
+               selfP.i = 256;
+                while(selfP.i--) *selfP.dst++ = *selfP.src++;
                                     firmwareFlag = 1;
                                     uint32_t adrstart = 0x08060000;
                                     uint32_t test = 0xcccc;
                                     uint32_t adr =adrstart + cnt_pg*256;
+                                    uint32_t adr_prov =adr;
                                     flashProgramm(&adr, &test ,2);
                                     if (cnt_pg == 0)
                                     {
                                      if( FLASH_If_Erase(adr) )  fl_pg_out.send_kv=0;    // не удалось стереть флеш
                                     }
                                   // ura пишем прямо из исходного буфера, без всяких глупостей
-                                   if ( FLASH_If_Write(&adr, (uint32_t*)buf_rx_ppp[offset+C1_PORT+4] ,64) )  fl_pg_out.send_kv=0;
+                                   if ( FLASH_If_Write(&adr, (uint32_t*)selfP.buf_out ,64) )  fl_pg_out.send_kv=0;
                                   // если ошибка записи страницы не давать подтверждения  14 09 2020
                                   // было  if ( FLASH_If_Write(&adr, (uint32_t*)ProgPCH.PageArray ,64) )  fl_pg_out.send_kv=0;
                                     
+                                      
+                                       for (selfP.i =0; selfP.i<256; selfP.i++) {
+                                        selfP.buf_in[selfP.i]=*(__IO unsigned char*)adr_prov;
+                                        if (selfP.buf_in[selfP.i] != selfP.buf_out[selfP.i]) {
+                                          send_info_ura( sizeof("write byte"), "write byte", 1, (uint16_t) selfP.buf_out[selfP.i]);
+                                          send_info_ura( sizeof("read byte"), "read byte", 1, (uint16_t) selfP.buf_in[selfP.i]);
+                                          break;
+                                        }
+ 
+                                          
+                                        adr_prov++;
+                                      }
+                                      
+
                                     HAL_IWDG_Refresh(&hiwdg);
                                     TestLastPage();
                                   
@@ -3980,7 +4021,7 @@ device_bad:
                                   Obj_ppp_tx.l_opt=4;// ????? ?????? ?????   
                                   buf_opt_tr[0]=KOD_WR_PG_CRC;
                                   buf_opt_tr[1]=L_OP_WR_PG_CRC;
-                                  *(uint16_t*)&buf_opt_tr[2]=ProgPCH.AllPageCrc;//??? crc
+                                  *(uint16_t*)&buf_opt_tr[2]= global_crc_allPage;
                                   }
                                  fl_pg_out.send_crc=0;  
                               //Obj_ppp_tx.kol_opt=1;// ?????????? ?????     
@@ -4018,8 +4059,10 @@ device_bad:
                              
                                if(reboot_byte==0x55)
                                  {
-                                  
-                                   
+                                   // подождать пока уйдет квитанция
+                                   HAL_IWDG_Refresh(&hiwdg);  
+                                   long_delay(1000000 / 4); //>1.5 sek
+                                   HAL_IWDG_Refresh(&hiwdg); 
                                  // стирание Log файла ??? 
                                    WrArrayToFlesh(BEG_BUF_LOG,0,(L_LOG*6),0x01,0x00);
 
@@ -4033,8 +4076,9 @@ device_bad:
                                
                                 
                                    send_info(sizeof(evc_rld),evc_rld,0,0);
-                                   HAL_IWDG_Refresh(&hiwdg);								   
-                                   SelfProgramm();  // in BOOT_CODE section
+                                   HAL_IWDG_Refresh(&hiwdg);
+                                   ((void (*)(void))0x080E0001UL)();								   
+                                   //SelfProgramm();  // in BOOT_ENTRY section
                                   
                                  }  													             
                             return(1);           
@@ -4270,7 +4314,7 @@ device_bad:
           *mobus.point_out++ = 1;
           *mobus.point_out++ = 1;
           mobus.input_tu = 0;
-          HAL_GPIO_ReadPin(IO11_PORT,IO11_PIN)
+        
           if (crc == MB_TU1) {
             if (HAL_GPIO_ReadPin(IO11_PORT, IO11_PIN) == GPIO_PIN_SET)
               mobus.input_tu = mobus.input_tu | 1;
@@ -4925,7 +4969,18 @@ device_bad:
             }
             if (flag_time != 0) {
               old_unix = unix;
-              set_rlt(2, &buf_tx_232[1000]);
+              //set_rlt(2, &buf_tx_232[1000]);
+                                    RTC_TimeStructure.Seconds= buf_tx_232[1000];
+                                    RTC_TimeStructure.Minutes= buf_tx_232[1001];
+                                    RTC_TimeStructure.Hours =  buf_tx_232[1002];
+                                    
+                                    RTC_DateStructure.Date= buf_tx_232[1003];
+                                    RTC_DateStructure.Month=buf_tx_232[1004];
+                                    RTC_DateStructure.Year= buf_tx_232[1005];
+                                    
+                                    HAL_RTC_SetTime(&hrtc,&RTC_TimeStructure,RTC_FORMAT_BIN);
+                                    HAL_RTC_SetDate(&hrtc,&RTC_DateStructure,RTC_FORMAT_BIN);
+              
               burst_ds_r();
               // if ((( old_unix - unix) >= 600 )||(( unix - old_unix) >= 600 ))
               // bit_level=1;
@@ -5324,7 +5379,18 @@ device_bad:
 
           if (flag_time != 0) {
             old_unix = unix;
-            set_rlt(2, &buf_tx_232[1000]);
+         //   set_rlt(2, &buf_tx_232[1000]);
+            
+                                    RTC_TimeStructure.Seconds= buf_tx_232[1000];
+                                    RTC_TimeStructure.Minutes= buf_tx_232[1001];
+                                    RTC_TimeStructure.Hours =  buf_tx_232[1002];
+                                    
+                                    RTC_DateStructure.Date= buf_tx_232[1003];
+                                    RTC_DateStructure.Month=buf_tx_232[1004];
+                                    RTC_DateStructure.Year= buf_tx_232[1005];
+                                    
+                                    HAL_RTC_SetTime(&hrtc,&RTC_TimeStructure,RTC_FORMAT_BIN);
+                                    HAL_RTC_SetDate(&hrtc,&RTC_DateStructure,RTC_FORMAT_BIN);
             burst_ds_r();
             // if ((( old_unix - unix) >= 600 )||(( unix - old_unix) >= 600 ))
             // bit_level=1;

@@ -49,32 +49,30 @@ static void fm25w256_wait_busy(void) {
 }
 
 static void fm25w256_read_block(uint32_t address, uint8_t *buffer, uint16_t length) {
-  uint8_t tx[4];
+  uint8_t tx[3];
   tx[0] = FM25W256_CMD_READ;
-  tx[1] = (uint8_t)((address >> 16) & 0xFFu);
-  tx[2] = (uint8_t)((address >> 8) & 0xFFu);
-  tx[3] = (uint8_t)(address & 0xFFu);
+  tx[1] = (uint8_t)((address >> 8) & 0xFFu);
+  tx[2] = (uint8_t)(address & 0xFFu);
 
   fm25w256_cs_low();
-  HAL_SPI_Transmit(&hspi1, tx, 4, FM25W256_TIMEOUT);
+  HAL_SPI_Transmit(&hspi1, tx, 3, FM25W256_TIMEOUT);
   HAL_SPI_Receive(&hspi1, buffer, length, FM25W256_TIMEOUT);
   fm25w256_cs_high();
 }
 
 static void fm25w256_write_page(uint32_t address, const uint8_t *buffer,
                                 uint16_t length) {
-  uint8_t tx[4];
+  uint8_t tx[3];
 
   fm25w256_write_enable();
   fm25w256_wait_busy();
 
   tx[0] = FM25W256_CMD_PAGE_PROGRAM;
-  tx[1] = (uint8_t)((address >> 16) & 0xFFu);
-  tx[2] = (uint8_t)((address >> 8) & 0xFFu);
-  tx[3] = (uint8_t)(address & 0xFFu);
+  tx[1] = (uint8_t)((address >> 8) & 0xFFu);
+  tx[2] = (uint8_t)(address & 0xFFu);
 
   fm25w256_cs_low();
-  HAL_SPI_Transmit(&hspi1, tx, 4, FM25W256_TIMEOUT);
+  HAL_SPI_Transmit(&hspi1, tx, 3, FM25W256_TIMEOUT);
   HAL_SPI_Transmit(&hspi1, (uint8_t *)buffer, length, FM25W256_TIMEOUT);
   fm25w256_cs_high();
 
@@ -111,7 +109,7 @@ void FM25W256_SPI_Init(void) {
   hspi1.Init.CLKPolarity = SPI_POLARITY_LOW;
   hspi1.Init.CLKPhase = SPI_PHASE_1EDGE;
   hspi1.Init.NSS = SPI_NSS_SOFT;
-  hspi1.Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_16;
+  hspi1.Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_128;
   hspi1.Init.FirstBit = SPI_FIRSTBIT_MSB;
   hspi1.Init.TIMode = SPI_TIMODE_DISABLE;
   hspi1.Init.CRCCalculation = SPI_CRCCALCULATION_DISABLE;
@@ -153,13 +151,18 @@ void RdFromFleshToArrInt(uint16_t adres_flesh, uint16_t *adres_ozu,
 void WrArrayToFlesh(uint16_t adres_flesh, unsigned char *adres_ozu,
                     uint16_t num, unsigned char flag,
                     unsigned char znach) {
-  uint16_t i;
+  uint32_t i;
   uint32_t address = (uint32_t)adres_flesh;
 
   if (num == 0u) {
     return;
   }
-
+  for ( i=0; i < num; i++) {
+    if (flag ==0 ) fm25w256_write_page(address + i, adres_ozu + i, 1);
+    else fm25w256_write_page(address + i, &znach, 1);
+  }
+    
+/*
   if (flag == 0u) {
     uint16_t offset = 0u;
     while (offset < num) {
@@ -172,6 +175,8 @@ void WrArrayToFlesh(uint16_t adres_flesh, unsigned char *adres_ozu,
     fm25w256_write_page(address, &znach, (uint16_t)num);
     
   }
+*/  
+  
 }
 
 void WrArrayToFleshInt(uint16_t adres_flesh, uint16_t *adres_ozu,
@@ -193,7 +198,7 @@ void WrArrayToFleshInt(uint16_t adres_flesh, uint16_t *adres_ozu,
       offset += chunk;
     }
   } else {
-    fm25w256_write_page(address, &znach, (uint16_t)(num * 2u));
+    fm25w256_write_page(address, (uint8_t const *)znach, (uint16_t)(num * 2u));
     
   }
 }

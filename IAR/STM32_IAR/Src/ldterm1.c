@@ -18,10 +18,21 @@
 #include "map_ad.h"
 #include "map_mbus.h"
 #include "scenario_test_mtc.h"
+#include "sram_rtc.h"
+#include "uart4.h"
+#include "uart3.h"
+#include "uart2.h"
 
 #ifdef SCENARIO_TEST_MTC_ENABLE
 TEST_MTC test_mtc;
 #endif
+
+
+
+__no_init uint8_t e_first_on @ 0x40024000;
+__no_init uint8_t e_debug    @ 0x40024001;
+__no_init uint8_t e_rw_pdp   @ 0x40024002;
+__no_init uint8_t e_rw_pdp_r @ 0x40024003;
 
 extern IWDG_HandleTypeDef hiwdg;
 extern RTC_TimeTypeDef  RTC_TimeStructure;
@@ -54,7 +65,7 @@ TERM term;
 extern __no_init unsigned char simka; // dobavka
 extern unsigned char sel_modul;
 extern float temperatura;
-char temp_to_grad(uint16_t t);
+int8_t temp_to_grad(float t);
 
 extern uint16_t num_self;
 unsigned char buf_boot_ver[10];
@@ -122,7 +133,7 @@ extern struct { // в двоичном коде
 } real_time;
 
 extern unsigned char point_log_buf;
-
+void testcoder(void);
 const char zp_apn1[] = {'4', '.', 'A', 'P', 'N', ' ',
                           'S', 'I', 'M', '1', ':', ' '};
 const char zp_apn2[] = {'5', '.', 'A', 'P', 'N', ' ',
@@ -149,7 +160,7 @@ const char map_test_mtc[] = {'T', 'E', 'C', 'T', '.', 'M', 'T',
 const char str_loop_ok[] = {"LOOP 485_1"};
 const char str_loop2_ok[] = {"LOOP 485_2"};
 const char versia[] = {
-    "M2560 A7682E 02-09-25"}; //{'S','I','0','2','.','0','6',':','1','1','0','3','1','6'};
+    "STM32 A7682E 30-111-26"}; //{'S','I','0','2','.','0','6',':','1','1','0','3','1','6'};
 
 //const char zp_udp[]=        {'U','D','P','p','o','r','t','-','>'};
 const char zp_udp[] = {'7', '.', 'U', 'D', 'P', ' ', 'p', 'o',
@@ -1009,9 +1020,9 @@ unsigned char check_memory_map(void) {
 
 void load_par_first(void) {
   if (e_first_on == 0xff) {
-    __watchdog_reset();
+    HAL_IWDG_Refresh(&hiwdg);
     WrArrayToFlesh(BEG_BUF_LOG, 0, (L_LOG * 6), 0x01, 0x00);
-    __watchdog_reset();
+    HAL_IWDG_Refresh(&hiwdg);
     e_first_on = 0;
   }
   if (e_debug > 4)
@@ -1349,6 +1360,7 @@ void read_menu(unsigned char index_menu) {
     sprintf(massiv, "%u\0", *(uint16_t *)&buf[0]);
     mov_massiv(strlen(massiv), massiv);
     mov_lf();
+    testcoder();
     s_port('>');
     break;
 
@@ -1402,7 +1414,7 @@ void read_menu(unsigned char index_menu) {
 
     mov_lf();
     mov_s(sizeof(zp_temp), zp_temp);
-    sprintf(massiv, "%fhi\0", temp_to_grad(temperatura));
+    sprintf(massiv, "%hhi\0", temp_to_grad(temperatura));
     mov_massiv(strlen(massiv), massiv);
     s_port(' ');
     s_port('A');
@@ -1578,11 +1590,11 @@ void read_menu(unsigned char index_menu) {
   case 36:
     mov_lf();
     mov_s(sizeof(zp_tu), zp_tu);
-    if (PORTA & IO11)
+    if (HAL_GPIO_ReadPin(IO11_PORT, IO11_PIN) == GPIO_PIN_SET)
       s_port('1');
     else
       s_port('0');
-    if (PORTA & IO12)
+    if (HAL_GPIO_ReadPin(IO12_PORT, IO12_PIN) == GPIO_PIN_SET)
       s_port('1');
     else
       s_port('0');
@@ -2594,7 +2606,7 @@ void at_mon_232(void) {
 
   // *
 
-no_Ready_com2:
+//no_Ready_com2:
 
   /*
   if ( (vol_tx_ppp >= 3 ) {
@@ -2624,17 +2636,21 @@ no_Ready_com2:
   case 0x1b: {
 
     //UCSR0B = UCSR0B & ~0x90;
+    disable_rx4 = 1;
+    
     index_pa = 1;
     read_menu(index_pa - 1);
     buf_tx_232[local - 1] = 0xff;
     vol_tx_ppp = 0;
     //UCSR0B = UCSR0B | 0x90;
+    disable_rx4 = 0;
     break;
   }
   case 0x2b: // верх
   {
 
     //UCSR0B = UCSR0B & ~0x90;
+    disable_rx4 = 1;
 
   pusto:
 
@@ -2645,12 +2661,15 @@ no_Ready_com2:
     buf_tx_232[local - 1] = 0xff;
     vol_tx_ppp = 0;
     //UCSR0B = UCSR0B | 0x90;
+    disable_rx4 = 0;
     break;
   }
 
   case 0x2d: // вниз
   {
     //UCSR0B = UCSR0B & ~0x90;
+    disable_rx4 = 1;
+    
     if (index_pa == 0)
       index_pa = 1;
     if ((index_pa - 1) != 0)
@@ -2663,6 +2682,7 @@ no_Ready_com2:
     buf_tx_232[local - 1] = 0xff;
     vol_tx_ppp = 0;
     //UCSR0B = UCSR0B | 0x90;
+    disable_rx4 = 0;
     break;
   }
 
@@ -2670,6 +2690,8 @@ no_Ready_com2:
   {
 
     //UCSR0B = UCSR0B & ~0x90;
+    disable_rx4 = 1;
+    
     if (index_pa == 41)
       goto nene_pusto;
     if ((local == 1) || (index_pa == 0))
@@ -2680,8 +2702,18 @@ no_Ready_com2:
     buf_tx_232[local - 1] = 0xff;
     vol_tx_ppp = 0;
     //UCSR0B = UCSR0B | 0x90;
+    disable_rx4 = 0;
     break;
   }
+  default: 
+  {
+    
+    //UCSR0B = UCSR0B | 0x90;
+    disable_rx4 = 0;
+    break;
+  }
+    
+  
   }
 }
 
@@ -2720,7 +2752,7 @@ HAL_UART_DeInit(&huart4);
     HAL_UART_Receive_IT(&huart4, &uart4_rx_byte, 1);
     //WDTCSR = 0x18;
     //WDTCSR = 0x0f;
-    HAL_IWDG_Refresh(&iwdg);
+    HAL_IWDG_Refresh(&hiwdg);
 
    __enable_irq();
     delay(30000);
@@ -2747,7 +2779,7 @@ if (HAL_GPIO_ReadPin(IO1_PORT, IO1_PIN) == GPIO_PIN_SET)
     S5_RD;
 
     do {
-      HAL_IWDG_Refresh(&iwdg);
+      HAL_IWDG_Refresh(&hiwdg);
       if ( (HAL_GetTick() - temp_long.word) >= 300 ) {
         S1_CH;
         S2_CH;
@@ -2770,7 +2802,7 @@ if (HAL_GPIO_ReadPin(IO1_PORT, IO1_PIN) == GPIO_PIN_SET)
 // тестировние 485 в терминале
 
 void test_loop(void) {
-  char i, dummy;
+  //char i, dummy;
   mov_lf();
   mov_s(sizeof(str_loop_ok), str_loop_ok);
   mov_lf();
@@ -2805,13 +2837,14 @@ HAL_UART_DeInit(&huart2);
   ///dummy = UDR3;
 
   SET_RTS3; // !!!!!
-
+  CLR_RTS1;
+  /*
   for (i = 0; i < 10; i++) {
-    __watchdog_reset();
+   HAL_IWDG_Refresh(&hiwdg);;
     s_port('s');
     s_port(i + 0x30);
     //UDR1 = i;
-    HAL_UART_Transmit(&huart3, &i, 1, 10);
+    HAL_UART_Transmit(&huart3, (uint8_t *)i, 1, 10);
     //
     // бросаем в порт 485_1
     //
@@ -2830,13 +2863,74 @@ HAL_UART_DeInit(&huart2);
     if (__HAL_UART_GET_FLAG(&huart2, UART_FLAG_RXNE) == 0)
       goto LoopWait_rs485_1;
     s_port('r');
-    HAL_UART_Receive(&huart2, &dummy, 1 , 0)
+    HAL_UART_Receive(&huart2, ( uint8_t *)dummy, 1 , 0);
     //dummy = USART2->DR;
     s_port(dummy + 0x30);
     //     tutu:
     //             _NOP();
   }
+*/
 
+// codex 
+uint8_t i;
+uint8_t tx_byte;
+uint8_t dummy;
+HAL_StatusTypeDef status;
+
+/* Запрещаем UART IRQ на время теста.
+   Прерывания SysTick и таймеров остаются разрешёнными. */
+//HAL_NVIC_DisableIRQ(USART2_IRQn);
+//HAL_NVIC_DisableIRQ(USART3_IRQn);
+
+/* Завершаем ранее запущенный приём через прерывания.
+if (HAL_UART_AbortReceive(&huart2) != HAL_OK)
+    goto restore_uart;
+
+if (HAL_UART_AbortReceive(&huart3) != HAL_OK)
+    goto restore_uart;
+ */
+for (i = 0U; i < 10U; i++)
+{
+    HAL_IWDG_Refresh(&hiwdg);
+
+    s_port('s');
+    s_port(i + '0');
+
+    tx_byte = i;
+
+    status = HAL_UART_Transmit(&huart3, &tx_byte, 1U, 10U);
+
+    if (status != HAL_OK)
+    {
+        s_port('t');
+        s_port('x');
+        continue;
+    }
+
+    /* Ждём один байт на USART2 до 200 мс. */
+    status = HAL_UART_Receive(&huart2, &dummy, 1U, 200U);
+
+    if (status == HAL_OK)
+    {
+        s_port('r');
+        s_port(dummy + '0');
+    }
+    else
+    {
+        s_port('r');
+        s_port('x');
+    }
+}
+
+//restore_uart:
+
+/* Возвращаем обычный приём через прерывания. */
+//HAL_UART_Receive_IT(&huart2, &uart2_rx_byte, 1U);
+//HAL_UART_Receive_IT(&huart3, &uart3_rx_byte, 1U);
+
+//HAL_NVIC_EnableIRQ(USART2_IRQn);
+//HAL_NVIC_EnableIRQ(USART3_IRQn);
+// codex 
   mov_lf();
   //      s_port('>');
   CLR_RTS3;
@@ -2844,7 +2938,7 @@ HAL_UART_DeInit(&huart2);
 
 //
 void test_loop2(void) {
-  char i, dummy;
+  //char i, dummy;
   mov_lf();
   mov_s(sizeof(str_loop2_ok), str_loop2_ok);
   mov_lf();
@@ -2863,13 +2957,14 @@ void test_loop2(void) {
   ///dummy = UDR3;
 
   SET_RTS1; // !!!!!
-
+  CLR_RTS3;
+/*
   for (i = 0; i < 10; i++) {
-    __watchdog_reset();
+   HAL_IWDG_Refresh(&hiwdg);
     s_port('s');
     s_port(i + 0x30);
     //UDR3 = i;
-     HAL_UART_Transmit(&huart2, &i, 1, 10);
+     HAL_UART_Transmit(&huart2, (uint8_t *)i, 1, 10);
     //
     // бросаем в порт 485_2
     //
@@ -2887,11 +2982,74 @@ void test_loop2(void) {
     if (__HAL_UART_GET_FLAG(&huart3, UART_FLAG_RXNE) == 0)
       goto LoopWait_rs485_1;
     s_port('r');
-     HAL_UART_Receive(&huart3, &dummy, 1 , 0)
+     HAL_UART_Receive(&huart3, ( uint8_t *)dummy, 1 , 0);
     s_port(dummy + 0x30);
     //     tutu:
     //             _NOP();
   }
+*/
+// codex
+uint8_t i;
+uint8_t tx_byte;
+uint8_t dummy;
+HAL_StatusTypeDef status;
+
+/* Запрещаем UART IRQ на время теста.
+   Прерывания SysTick и таймеров остаются разрешёнными. */
+//HAL_NVIC_DisableIRQ(USART2_IRQn);
+//HAL_NVIC_DisableIRQ(USART3_IRQn);
+
+/* Завершаем ранее запущенный приём через прерывания. */
+/*
+if (HAL_UART_AbortReceive(&huart2) != HAL_OK)
+    goto restore_uart1;
+
+if (HAL_UART_AbortReceive(&huart3) != HAL_OK)
+    goto restore_uart1;
+*/
+
+for (i = 0U; i < 10U; i++)
+{
+    HAL_IWDG_Refresh(&hiwdg);
+
+    s_port('s');
+    s_port(i + '0');
+
+    tx_byte = i;
+
+    status = HAL_UART_Transmit(&huart2, &tx_byte, 1U, 10U);
+
+    if (status != HAL_OK)
+    {
+        s_port('t');
+        s_port('x');
+        continue;
+    }
+
+    /* Ждём один байт на USART3 до 200 мс. */
+    status = HAL_UART_Receive(&huart3, &dummy, 1U, 200U);
+
+    if (status == HAL_OK)
+    {
+        s_port('r');
+        s_port(dummy + '0');
+    }
+    else
+    {
+        s_port('r');
+        s_port('x');
+    }
+}
+
+//restore_uart1:
+
+/* Возвращаем обычный приём через прерывания. */
+//HAL_UART_Receive_IT(&huart2, &uart2_rx_byte, 1U);
+//HAL_UART_Receive_IT(&huart3, &uart3_rx_byte, 1U);
+
+//HAL_NVIC_EnableIRQ(USART2_IRQn);
+//HAL_NVIC_EnableIRQ(USART3_IRQn);
+// codex
 
   mov_lf();
   s_port('>');

@@ -1,6 +1,7 @@
 #include "stm32f4xx_hal.h"
 #include "stm32f4xx_hal_rtc.h"
 #include "stm32f4xx_hal_def.h"
+#include "stm32f4xx_hal_uart.h"
 #include "def_at.h"
 #include "def_conf.h"
 #include "def_link.h"
@@ -16,9 +17,15 @@
 #include "sec.h"
 //#include <inavr.h>
 //#include <iom2560.h>
-#include <stdio.h>
-#include <string.h>
+#include "stdio.h"
+#include "string.h"
+#include "uart1.h"
+#include "uart2.h"
+#include "uart3.h"
+#include "uart4.h"
+#include "sram_rtc.h"
 extern IWDG_HandleTypeDef hiwdg;
+void sendBytePPP(unsigned char data);
 #define CHECK_TIME 15
 
 const unsigned char tab_crc[] = {
@@ -146,16 +153,26 @@ void control_ts(void);
 void energy_plus(void);
 
 void init_pins_out_to_hiz(void);
+void init_pins_out_to_hiz(void)
+{
+  CLR_RTS0;
+  CLR_DTR0; 
+}
 
 void init_pins_hiz_to_out(void);
+void init_pins_hiz_to_out(void)
+{
+  SET_RTS0;
+  SET_DTR0;
+}
 
 void monitor_wr_truffic(void);
 
 void send_terminate_lcp(void);
-char temp_to_grad(uint16_t t);
+int8_t temp_to_grad(float t);
 
 void supervisorwdt(void);
-
+void transform_buf(unsigned char *p, uint16_t kol_byte,uint16_t s_rand);
 void kodirovka(uint16_t kol_send_byte);
 
 void send_info(char size, char const *p, unsigned char fl_id,
@@ -230,6 +247,11 @@ extern unsigned char rep;
 
 extern char bit_level;
 uint32_t unix;
+
+volatile unsigned char disable_rx1 = 0;
+volatile unsigned char disable_rx2 = 0;
+volatile unsigned char disable_rx3 = 0;
+volatile unsigned char disable_rx4 = 0;
 
 extern union {
   unsigned char mb[SEG3 * 2]; // байтовый массив
@@ -306,10 +328,10 @@ extern struct {
 
 
 
-__no_init uint_8 e_first_on @ 0x40024000;
- __no_init uint_8 e_debug    @ 0x40024001;
-__no_init uint_8 e_rw_pdp   @ 0x40024002;
-__no_init uint_8 e_rw_pdp_r @ 0x40024003;
+__no_init uint8_t e_first_on @ 0x40024000;
+__no_init uint8_t e_debug    @ 0x40024001;
+__no_init uint8_t e_rw_pdp   @ 0x40024002;
+__no_init uint8_t e_rw_pdp_r @ 0x40024003;
 
 const unsigned char auchCRCHi[] = {
     0x00, 0xC1, 0x81, 0x40, 0x01, 0xC0, 0x80, 0x41, 0x01, 0xC0, 0x80, 0x41,
@@ -648,7 +670,7 @@ unsigned char sel_modul, count_ppp_down;
 
 extern void delay(uint16_t period); 
 extern void long_delay(uint32_t period);
-
+void send_info_transport(char *p);
 void lock_it(void) {
   __disable_irq();
   while (1);
@@ -721,14 +743,26 @@ uint16_t crc_m1(unsigned char *ka, uint16_t num, uint16_t crc)
   return (uchCRCHi << 8 | uchCRCLo);
 }
 
+// сигнал инвертирован, активный высокий
+// CTS0 - активный высокий 
 unsigned char check_cts(void) {
-  if(HAL_GPIO_ReadPin(CTS0_PORT, CTS0_PIN)) {
+  if(HAL_GPIO_ReadPin(CTS0_PORT, CTS0_PIN) == GPIO_PIN_RESET) {
   // if (PINE & CTS0)
  // if ((PINE & CTS0) == 0) {
     fl_cts_232.on = 1;
-    return (1);
-  } // proverka CTS
-  return (0);
+    return (1); // passive
+  } 
+  return (0);  //active
+}
+// сигнал инвертирован, активный высокий
+// DCD0 - активный высокий 
+// заменить везде HAL_GPIO_ReadPin(DCD0_PORT, DCD0_PIN) на check_dcd()
+unsigned char check_dcd(void) {
+  if(HAL_GPIO_ReadPin(DCD0_PORT, DCD0_PIN) == GPIO_PIN_SET) {
+
+    return (0);   // active
+  } 
+  return (1);  // passive
 }
 
 void s_port(unsigned char ch) {
@@ -1277,8 +1311,13 @@ void start_func_stm_on(void) {
   /// EEEEEEEEEEEE dobavka
 
   // A7682 по умолчанию 115200
-  UBRR0H = R115200_H;
-  UBRR0L = R115200_L;
+  
+    HAL_UART_DeInit(&huart1);
+    huart1.Init.BaudRate   = 115200;
+    huart1.Init.WordLength = UART_WORDLENGTH_8B;
+    huart1.Init.Parity     = UART_PARITY_NONE;
+    huart1.Init.StopBits   = UART_STOPBITS_1;
+    HAL_UART_Init(&huart1);
 
   state_led_md = LED_MD_NO_CREG;
   command_AT = TRUE; // включен коммандный режим
@@ -1360,11 +1399,11 @@ void start_func_stm_scp(void) {
 */
   
    //   аналог это сброс регистра данных и разрешить прерывния от приема
-      __HAL_UART_FLUSH_DRREGISTER(&huart1);
+      //__HAL_UART_FLUSH_DRREGISTER(&huart1);
   /////    __HAL_UART_ENABLE_IT(&huart1,UART_IT_RXNE);
       
   HAL_UART_Receive_IT(&huart1, &uart1_rx_byte, 1);
-  
+  disable_rx1 = 0;
   cnt_stm_tm1 = DEF_TM_STM_SCP;
   cnt_stm_tm2 = DEF_TM2_STM_SCP;
 }
@@ -1529,8 +1568,9 @@ void form_buf_tx_ppp(void) {
     *(uint16_t *)&buf_tx_232[TR_CRC] = crc_m1(
         &buf_tx_232[TR_SRC], *(uint16_t *)&buf_tx_232[TR_LEN], 0xffff);
 
+    send_info_transport(&buf_tx_232[TR_SRC]);
     kodirovka(*(uint16_t *)&buf_tx_232[TR_LEN]);
-
+    send_info_transport(&buf_tx_232[TR_SRC]);
   } else {
 
     pointer = &buf_tx_232[TR_SRC];
@@ -1770,7 +1810,7 @@ void monitor_beg_state_seq(unsigned char zad) {
 
     while (i < 200) // 400 мсек
     {
-      __watchdog_reset();
+      HAL_IWDG_Refresh(&hiwdg);
       delay(16000); // 1mcek
       delay(16000); // 1mcek
       i++;
@@ -1935,7 +1975,8 @@ void clr_cntr_nat(void) {
 void clr_var_ppp_rx(void) {
   //UCSR0B = UCSR0B & ~RXEN;
   //UCSR0B = UCSR0B & ~RXCIE;
-  __HAL_UART_DISABLE_IT(&huart1,UART_IT_RXNE);
+  //__HAL_UART_DISABLE_IT(&huart1,UART_IT_RXNE);
+  disable_rx1 = 1;
   fl_rx_ppp.switcher = 0;
   fl_rx_ppp.fl_7e = 0;
   fl_rx_ppp.fl_7d = 0;
@@ -2525,13 +2566,21 @@ void check_wdt(void) {
     if ((fl_wdt.from_timer0 != 1) || (fl_wdt.fl_main != 1) ||
         (fl_wdt.from_timer3 != 1) || (fl_wdt.from_timer2 != 1) ||
         (fl_wdt.from_adc != 1)) {
+      if ( fl_wdt.from_timer0 == 0) send_info(14, "miss flag t0  ", 0, 0);
+      if ( fl_wdt.from_timer2 == 0) send_info(14, "miss flag t2  ", 0, 0);
+      if ( fl_wdt.from_timer3 == 0) send_info(14, "miss flag t3  ", 0, 0);
+      if ( fl_wdt.from_adc == 0) send_info(14,    "miss flag adc ", 0, 0);
+      if ( fl_wdt.fl_main == 0) send_info(14,     "miss flag main", 0, 0);
+
       write_log_info(ST_ERROR, ERR1);
+     // send_info(13, "miss flag wdt", 0, 0);
       // s_port(0x55);
       lock_it();
     }
 
     if (prov_ozu != crc_ozu()) {
       write_log_info(ST_ERROR, ERR2);
+      send_info(13, "crc_ozu err. ", 0, 0);
       // s_port(0x56);
       lock_it();
     }
@@ -2539,6 +2588,7 @@ void check_wdt(void) {
     if (*(uint16_t *)&keys[L_KEYS - 2] !=
         crc_m1(&keys[0], L_KEYS - 2, 0xffff)) {
       write_log_info(ST_ERROR, ERR3);
+      send_info(13, "crc_keys err. ", 0, 0);
       // s_port(0x57);
       lock_it();
     }
@@ -2549,12 +2599,12 @@ void check_wdt(void) {
     fl_wdt.fl_main = 0;
     fl_wdt.fl_out = 0;
   }
-  __watchdog_reset();
+  HAL_IWDG_Refresh(&hiwdg);
 }
 
 void modem_engine(void) {
   start_func_stm_on(); // подача питания-включение модема в рабочем режиме
-  // fl_wdt.fl_main=1;
+  fl_wdt.fl_main=1;
 
   while (1) {
 
@@ -2737,7 +2787,7 @@ void modem_engine(void) {
       }
 
       //if ((PINE & DCD0) == 0)
-      if(HAL_GPIO_ReadPin(DCD0_PORT,DCD0_PIN))
+      if(check_dcd())
         event_modem = EVM_DCD_ERR;
 
       //  if ( PINE & RI0 ) S3_RD;
@@ -2853,7 +2903,7 @@ void modem_engine(void) {
       }
 
       //if ((PINE & DCD0) == 0)
-      if(HAL_GPIO_ReadPin(DCD0_PORT,DCD0_PIN))
+      if(check_dcd())
         event_modem = EVM_DCD_ERR;
 
       //    if ( PINE & RI0 ) S3_RD;
@@ -3094,6 +3144,7 @@ unsigned char check_cont_485_1(unsigned char *pointer) {
   case B9600:
   case B38400:
   case B19200:
+  case B115200:  
     break;
   default:
     return (1);
@@ -3279,6 +3330,25 @@ uint32_t baud,wordlength,stopbit,parity;
 
     //      Rs485_1.vol_tm_tx_out=Rs485_1.vol_tm_tx_out+1;
     break;
+    
+    case B115200:
+    baud = 115200U;
+    
+
+    if (Appl_RS485_1.pre_tx != 0) {
+      // перехват порта для лафкина
+
+      // __disable_interrupt();
+      SET_RTS1;
+      // __enable_interrupt();
+
+      Rs485_1.cnt_tm_pre_tx = Appl_RS485_1.pre_tx; // задержка перед передачей
+    } else
+      Rs485_1.cnt_tm_pre_tx = 2; // 2 миллисекунд
+
+    //      Rs485_1.vol_tm_tx_out=Rs485_1.vol_tm_tx_out+1;
+    break;
+    
   default:
     return (1);
   }
@@ -3430,6 +3500,24 @@ unsigned char run_cont_485_2(unsigned char *pointer) {
     //     Rs485_2.vol_tm_tx_out=Rs485_2.vol_tm_tx_out+1;
     break;
 
+     case B115200:
+    baud = 115200U;
+
+    if (Appl_RS485_2.pre_tx != 0) {
+      // перехват порта для лафкина
+
+      // __disable_interrupt();
+      SET_RTS3;
+      // __enable_interrupt();
+
+      Rs485_2.cnt_tm_pre_tx = Appl_RS485_2.pre_tx; // задержка перед передачей
+    } else
+      Rs485_2.cnt_tm_pre_tx = 2; // 2 миллисекунд
+
+    //     Rs485_2.vol_tm_tx_out=Rs485_2.vol_tm_tx_out+1;
+    break;
+    
+    
   default:
     return (1);
   }
@@ -3582,6 +3670,25 @@ unsigned char run_cont_232_2(unsigned char *pointer) {
     //      Rs232_2.vol_tm_tx_out=Rs232_2.vol_tm_tx_out+1;
     break;
 
+    case B115200:
+      baud = 115200U;
+
+    if (Appl_RS232_2.pre_tx != 0) {
+      // перехват порта для лафкина
+
+      // __disable_interrupt();
+      SET_RTS2;
+      // __enable_interrupt();
+
+      Rs232_2.cnt_tm_pre_tx = Appl_RS232_2.pre_tx; // задержка перед передачей
+    } else
+      Rs232_2.cnt_tm_pre_tx = 2; // 2 миллисекунд
+
+    //      Rs232_2.vol_tm_tx_out=Rs232_2.vol_tm_tx_out+1;
+    break;
+
+    
+    
   default:
     return (1);
   }
@@ -4530,7 +4637,9 @@ void monitor1_tx_rs485_1(void) {
     */
     S3_RD;
     //UCSR3B = UCSR3B & ~(RXCIE | RXEN);
-     __HAL_UART_DISABLE_IT(&huart2,UART_IT_RXNE);
+     //__HAL_UART_DISABLE_IT(&huart2,UART_IT_RXNE);
+     disable_rx2 = 1;
+     HAL_UART_Receive_IT(&huart2, &uart2_rx_byte, 1);
     SET_RTS1; // rts на передачу
   }
 }
@@ -4551,13 +4660,15 @@ void monitor1_tm_rs485_1(void) {
   clr_cntr_link();
 
   fl_485_1.tm_out = 0;
-  if (HAL_GPIO_ReadPin(DCD0_PORT,DCD0_PIN) == 0) {
+  if (check_dcd() == 0) {
   //if (PINE & DCD0)
     send_err485(
         NUM_RS485_1, RS_NO_LINK, Appl_RS485_1.id_tek,
         Appl_RS485_1.dst_tek); // игнорировать передачу если нет GPRS канала
   fl_485_1.busy = 0;
   fl_tx485.mon1 = 0;
+
+  }
 }
 
 void monitor1_rec_rs485_1(void) {
@@ -4577,7 +4688,7 @@ void monitor1_rec_rs485_1(void) {
 
   clr_cntr_nat();
   clr_cntr_link();
-if(HAL_GPIO_ReadPin(DCD0_PORT,DCD0_PIN)) {
+if(check_dcd()) {
   // if ((PINE & DCD0) == 0) {
     fl_485_1.over = 0; // игнорировать передачу если нет GPRS канала
     Rs485_1.cnt_bt_rx_tx = 0;
@@ -4672,7 +4783,9 @@ void monitor1_tx_rs485_2(void) {
     }
     S4_RD;
     //UCSR1B = UCSR1B & ~(RXCIE | RXEN);
-    __HAL_UART_DISABLE_IT(&huart3,UART_IT_RXNE);
+    //__HAL_UART_DISABLE_IT(&huart3,UART_IT_RXNE);
+    disable_rx3 = 1;
+    HAL_UART_Receive_IT(&huart3, &uart3_rx_byte, 1);
     SET_RTS3; // rts на передачу
   }
 }
@@ -4693,7 +4806,7 @@ void monitor1_tm_rs485_2(void) {
   clr_cntr_link();
 
   fl_485_2.tm_out = 0;
-  if (HAL_GPIO_ReadPin(DCD0_PORT,DCD0_PIN) == 0)
+  if (check_dcd() == 0)
   //if (PINE & DCD0)
     send_err485(
         NUM_RS485_2, RS_NO_LINK, Appl_RS485_2.id_tek,
@@ -4719,7 +4832,7 @@ void monitor1_rec_rs485_2(void) {
 
   clr_cntr_nat();
   clr_cntr_link();
-if (HAL_GPIO_ReadPin(DCD0_PORT,DCD0_PIN)) {
+if (check_dcd()) {
   //if ((PINE & DCD0) == 0) {
     fl_485_2.over = 0; // игнорировать передачу если нет GPRS канала
     Rs485_2.cnt_bt_rx_tx = 0;
@@ -4815,7 +4928,9 @@ void monitor1_tx_rs232_2(void) {
 
     S5_RD;
     //UCSR2B = UCSR2B & ~(RXCIE | RXEN);
-    __HAL_UART_DISABLE_IT(&huart4,UART_IT_RXNE);
+    //__HAL_UART_DISABLE_IT(&huart4,UART_IT_RXNE);
+    disable_rx4 = 1;
+    HAL_UART_Receive_IT(&huart4, &uart4_rx_byte, 1);
     SET_RTS2; // rts на передачу
   }
 }
@@ -4836,7 +4951,7 @@ void monitor1_tm_rs232_2(void) {
   clr_cntr_link();
 
   fl_232_2.tm_out = 0;
-  if (HAL_GPIO_ReadPin(DCD0_PORT,DCD0_PIN) == 0) 
+  if (check_dcd() == 0) 
  // if (PINE & DCD0)
     send_err485(
         NUM_RS232_2, RS_NO_LINK, Appl_RS232_2.id_tek,
@@ -4862,7 +4977,7 @@ void monitor1_rec_rs232_2(void) {
 
   clr_cntr_nat();
   clr_cntr_link();
-if (HAL_GPIO_ReadPin(DCD0_PORT,DCD0_PIN)) {
+if (check_dcd()) {
  // if ((PINE & DCD0) == 0) {
     fl_232_2.over = 0; // игнорировать передачу если нет GPRS канала
     Rs232_2.cnt_bt_rx_tx = 0;
@@ -4972,8 +5087,8 @@ char temp_to_grad(uint16_t t) {
   return (0x80);
 }
 */
-char temp_to_grad(float t) {
-return ( t);
+int8_t temp_to_grad(float t) {
+return ( (int8_t)t);
 }
 
 /*
@@ -5082,6 +5197,91 @@ void send_info(char size, char const *p, unsigned char fl_id,
     sprintf(massiv, "%d\0", id);
     mov_massiv(strlen(massiv), massiv);
   }
+
+  s_port(0x0d);
+  s_port(0x0a);
+}
+
+
+void send_info_ura(char size, char const *p, unsigned char fl_id,
+               uint16_t id) {
+
+  char massiv[6];
+// только для режима 2, иначе не выводим
+  if (Regim != 2)
+    return;
+  burst_ds_r();
+  sprintf(massiv, "%d\0", real_time.r_date);
+  mov_massiv(strlen(massiv), massiv);
+  s_port('.');
+  sprintf(massiv, "%d\0", real_time.r_month);
+  mov_massiv(strlen(massiv), massiv);
+  s_port('.');
+  sprintf(massiv, "%d\0", real_time.r_year);
+  mov_massiv(strlen(massiv), massiv);
+  s_port(' ');
+  sprintf(massiv, "%d\0", real_time.r_hor);
+  mov_massiv(strlen(massiv), massiv);
+  s_port(':');
+  sprintf(massiv, "%d\0", real_time.r_min);
+  mov_massiv(strlen(massiv), massiv);
+  s_port(':');
+  sprintf(massiv, "%d\0", real_time.r_sec);
+  mov_massiv(strlen(massiv), massiv);
+  s_port(' ');
+
+  while (size--)
+    s_port(*p++);
+
+  if (fl_id != 0) {
+    s_port('=');
+    
+
+    sprintf(massiv, "%x\0", id);
+    mov_massiv(strlen(massiv), massiv);
+  }
+
+  s_port(0x0d);
+  s_port(0x0a);
+}
+
+//
+
+void testcoder(void) {
+
+  uint8_t i,payload[10];
+  char massiv[10];
+   RdFromFleshToArr(A_KEYS, &keys[0], L_KEYS);
+  for (i =0 ;i < 10 ;i++) {payload[i] = 0;}
+  for (i =0 ;i < 6 ;i++) {
+    payload[i] = i;
+    sprintf(massiv, "%x\0", payload[i] );
+    mov_massiv(strlen(massiv), massiv);
+    s_port(' ');
+  }
+  s_port('-');
+  s_port('-');
+  s_port('-');
+  transform_buf(&payload[0],6,6);
+for (i =0 ;i < 10 ;i++) {
+    sprintf(massiv, "%x\0", payload[i] );
+    mov_massiv(strlen(massiv), massiv);
+    s_port(' ');
+  }
+
+
+  s_port(0x0d);
+  s_port(0x0a);
+}
+
+void send_info_transport(char *p) {
+  char i;
+  for (i =0 ;i < 12 ;i++) {
+    sprintf(massiv, "%x\0", p[i] );
+    mov_massiv(strlen(massiv), massiv);
+    s_port(' ');
+  }
+
 
   s_port(0x0d);
   s_port(0x0a);

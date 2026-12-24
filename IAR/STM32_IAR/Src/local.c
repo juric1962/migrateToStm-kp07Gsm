@@ -7,6 +7,7 @@
 #include "dfproc.h"
 #include "map_ef.h"
 #include "map_mbus.h"
+#include "sram_rtc.h"
 
 //__flash char prov1[]={'P','R','O','V','1'};
 //__flash char prov2[]={'P','R','O','V','2'};
@@ -2034,7 +2035,7 @@ void energy_plus(void) {
 
   bpa_avtomat();
 
-  systemTimeUpdate()
+  systemTimeUpdate();
   burst_ds_r();
 
   if (sel_modul == 1)
